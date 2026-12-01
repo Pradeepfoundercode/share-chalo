@@ -13,12 +13,10 @@ import {
   Save,
   Tag,
   Layers,
-  Users,
   Loader2,
   AlertCircle,
   ChevronDown,
 } from 'lucide-react';
-import { initialModelsList, initialBrandsList } from '../../data/vehicleMasterData';
 import Pagination from '../common/Pagination';
 import {
   getVehicleModelsApi,
@@ -32,11 +30,9 @@ import {
 
 export default function ModelTab() {
   const [searchTerm, setSearchTerm] = useState('');
-  const [models, setModels] = useState(initialModelsList);
   const [modelName, setModelName] = useState('');
   const [selectedBrandId, setSelectedBrandId] = useState('');
   const [selectedTypeId, setSelectedTypeId] = useState('');
-  const [capacity, setCapacity] = useState('5');
   const [currentPage, setCurrentPage] = useState(1);
   const [entriesPerPage, setEntriesPerPage] = useState(20);
   const [editingId, setEditingId] = useState(null);
@@ -91,17 +87,8 @@ export default function ModelTab() {
 
   const apiModels = modelsResponse?.data || [];
   const meta = modelsResponse?.meta;
-  const brandOptions = brandsResponse?.data?.length
-    ? brandsResponse.data
-    : initialBrandsList;
-
-  const vehicleTypes = typesResponse?.data?.length
-    ? typesResponse.data
-    : [
-        { id: 1, name: 'Private' },
-        { id: 2, name: 'Commercial' },
-        { id: 3, name: 'Bus' },
-      ];
+  const brandOptions = brandsResponse?.data || [];
+  const vehicleTypes = typesResponse?.data || [];
 
   // ========================================
   // MUTATIONS (CREATE, UPDATE, STATUS)
@@ -143,21 +130,8 @@ export default function ModelTab() {
     },
   });
 
-  const getCapacityDisplay = (model) => {
-    const val = model.seatCapacity ?? model.capacity;
-    if (val === undefined || val === null || val === '') return '-';
-    if (typeof val === 'number') return val;
-    const str = String(val).trim();
-    const plusMatch = str.match(/^(\d+)\s*\+\s*(\d+)/);
-    if (plusMatch) {
-      return Number(plusMatch[1]) + Number(plusMatch[2]);
-    }
-    const numMatch = str.match(/\d+/);
-    return numMatch ? numMatch[0] : str;
-  };
-
-  // Active models source: API data if available, otherwise local state
-  const rawList = modelsResponse ? apiModels : models;
+  // Active models source from API
+  const rawList = apiModels;
 
   // Filtered models
   const filteredModels = rawList.filter((m) => {
@@ -181,7 +155,6 @@ export default function ModelTab() {
     setModelName('');
     setSelectedBrandId('');
     setSelectedTypeId('');
-    setCapacity('5');
     setEditingId(null);
     setFormError('');
     setBrandDropdownOpen(false);
@@ -199,23 +172,21 @@ export default function ModelTab() {
       setEditingId(data.id ?? model.id);
       setModelName(data.name || model.name || '');
       setSelectedBrandId(
-        data.vehicleBrandId ?? model.vehicleBrandId ?? brandOptions[0]?.id ?? ''
+        data.vehicleBrandId ?? model.vehicleBrandId ?? ''
       );
       setSelectedTypeId(
-        data.vehicleTypeId ?? model.vehicleTypeId ?? vehicleTypes[0]?.id ?? ''
+        data.vehicleTypeId ?? model.vehicleTypeId ?? ''
       );
-      setCapacity(String(data.seatCapacity ?? model.seatCapacity ?? 5));
     } catch (err) {
       // Fallback to table model if getById fails
       setEditingId(model.id);
       setModelName(model.name || '');
       setSelectedBrandId(
-        model.vehicleBrandId ?? brandOptions[0]?.id ?? ''
+        model.vehicleBrandId ?? ''
       );
       setSelectedTypeId(
-        model.vehicleTypeId ?? vehicleTypes[0]?.id ?? ''
+        model.vehicleTypeId ?? ''
       );
-      setCapacity(String(model.seatCapacity ?? 5));
     } finally {
       setFetchingId(null);
       document
@@ -232,21 +203,15 @@ export default function ModelTab() {
       return;
     }
 
-    const brandId = selectedBrandId || brandOptions[0]?.id;
+    const brandId = selectedBrandId;
     if (!brandId) {
       setFormError('Please select a brand.');
       return;
     }
 
-    const typeId = selectedTypeId || vehicleTypes[0]?.id;
+    const typeId = selectedTypeId;
     if (!typeId) {
       setFormError('Please select a vehicle type.');
-      return;
-    }
-
-    const parsedCap = Number(capacity);
-    if (!parsedCap || parsedCap <= 0) {
-      setFormError('Please enter a valid seating capacity.');
       return;
     }
 
@@ -254,7 +219,6 @@ export default function ModelTab() {
       vehicleBrandId: Number(brandId),
       vehicleTypeId: Number(typeId),
       name: modelName.trim(),
-      seatCapacity: parsedCap,
     };
 
     if (editingId) {
@@ -275,7 +239,7 @@ export default function ModelTab() {
               Model List
             </h2>
             <p className="text-xs sm:text-sm font-semibold text-slate-500 mt-0.5">
-              Manage vehicle models, brand linking, and seating capacities.
+              Manage vehicle models and brand linking.
             </p>
           </div>
 
@@ -319,7 +283,6 @@ export default function ModelTab() {
                   <th className="py-2.5 px-2 sm:px-3">Model Name</th>
                   <th className="py-2.5 px-2 sm:px-3">Brand</th>
                   <th className="py-2.5 px-2 sm:px-3">Vehicle Type</th>
-                  <th className="py-2.5 px-2 sm:px-3 text-center">Capacity</th>
                   <th className="py-2.5 px-2 sm:px-3 text-center">Status</th>
                   <th className="py-2.5 px-2 sm:px-3 pr-3 sm:pr-4 text-center">Action</th>
                 </tr>
@@ -328,7 +291,7 @@ export default function ModelTab() {
                 {isLoading ? (
                   <tr>
                     <td
-                      colSpan={7}
+                      colSpan={6}
                       className="py-8 text-center text-slate-400 font-semibold"
                     >
                       Loading models...
@@ -336,7 +299,7 @@ export default function ModelTab() {
                   </tr>
                 ) : isError ? (
                   <tr>
-                    <td colSpan={7} className="py-10 text-center text-rose-500">
+                    <td colSpan={6} className="py-10 text-center text-rose-500">
                       <div className="flex flex-col items-center justify-center gap-1.5">
                         <AlertCircle className="w-7 h-7 text-rose-500" />
                         <p className="font-bold text-sm">
@@ -348,7 +311,7 @@ export default function ModelTab() {
                 ) : paginatedModels.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={7}
+                      colSpan={6}
                       className="py-8 text-center text-slate-400 font-semibold"
                     >
                       No models found.
@@ -384,11 +347,6 @@ export default function ModelTab() {
                         {/* Vehicle Type */}
                         <td className="py-2 px-2 sm:px-3 font-semibold text-slate-600 text-xs sm:text-sm">
                           {displayType}
-                        </td>
-
-                        {/* Capacity */}
-                        <td className="py-2 px-2 sm:px-3 text-center text-slate-700 font-bold text-xs sm:text-sm">
-                          {getCapacityDisplay(model)}
                         </td>
 
                         {/* Status (Clickable Toggle) */}
@@ -516,7 +474,7 @@ export default function ModelTab() {
               className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50/70 hover:bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 flex items-center justify-between cursor-pointer focus:outline-none focus:bg-white focus:border-amber-400 focus:ring-2 focus:ring-amber-100 transition-all text-left shadow-2xs"
             >
               <span className="truncate">
-                {brandOptions.find((b) => b.id === (selectedBrandId || brandOptions[0]?.id))?.name || 'Select Brand'}
+                {brandOptions.find((b) => b.id === Number(selectedBrandId) || b.id === selectedBrandId)?.name || 'Select Brand'}
               </span>
               <ChevronDown
                 className={`w-4 h-4 text-slate-400 transition-transform ${
@@ -542,7 +500,7 @@ export default function ModelTab() {
                   </div>
                 ) : (
                   brandOptions.map((b) => {
-                    const isSelected = (selectedBrandId || brandOptions[0]?.id) === b.id;
+                    const isSelected = selectedBrandId === b.id || Number(selectedBrandId) === b.id;
                     return (
                       <button
                         key={b.id}
@@ -587,7 +545,7 @@ export default function ModelTab() {
               <span className="truncate">
                 {isTypesLoading && vehicleTypes.length === 0
                   ? 'Loading types...'
-                  : vehicleTypes.find((vt) => vt.id === (selectedTypeId || vehicleTypes[0]?.id))?.name || 'Select Type'}
+                  : vehicleTypes.find((vt) => vt.id === Number(selectedTypeId) || vt.id === selectedTypeId)?.name || 'Select Type'}
               </span>
               <ChevronDown
                 className={`w-4 h-4 text-slate-400 transition-transform ${
@@ -613,7 +571,7 @@ export default function ModelTab() {
                   </div>
                 ) : (
                   vehicleTypes.map((vt) => {
-                    const isSelected = (selectedTypeId || vehicleTypes[0]?.id) === vt.id;
+                    const isSelected = selectedTypeId === vt.id || Number(selectedTypeId) === vt.id;
                     return (
                       <button
                         key={vt.id}
@@ -637,28 +595,6 @@ export default function ModelTab() {
                 )}
               </div>
             )}
-          </div>
-        </div>
-
-        {/* Seating Capacity */}
-        <div className="space-y-1.5">
-          <label className="block text-sm font-bold text-slate-800">
-            Seating Capacity <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <Users className="w-4 h-4 sm:w-4.5 sm:h-4.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            <input
-              type="number"
-              min="1"
-              max="100"
-              placeholder="e.g. 5, 7, 4"
-              value={capacity}
-              onChange={(e) => {
-                setCapacity(e.target.value);
-                setFormError('');
-              }}
-              className="w-full pl-9 pr-3 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-amber-400 focus:ring-2 focus:ring-amber-100 transition-all"
-            />
           </div>
         </div>
 

@@ -71,15 +71,18 @@ export default function VehicleDetails() {
     // Type & Category
     const categoryName = apiVehicle.vehicleCategory
       ? apiVehicle.vehicleCategory.charAt(0).toUpperCase() + apiVehicle.vehicleCategory.slice(1)
-      : 'Private';
+      : '-';
 
     const typeName =
       apiVehicle.vehicleTypeName ||
       apiVehicle.type?.name ||
-      categoryName ||
-      'Private';
+      (categoryName !== '-' ? categoryName : '-');
 
     const usageType = categoryName;
+
+    const isBus =
+      (categoryName || '').toLowerCase().includes('bus') ||
+      (typeName || '').toLowerCase().includes('bus');
 
     // Brand, Model, Color
     const brandName =
@@ -112,7 +115,7 @@ export default function VehicleDetails() {
     const driverAvatar =
       driver.profileImage ||
       driver.avatar ||
-      'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150';
+      '';
     const driverPhone = driver.phone || driver.mobile || apiVehicle.driverPhone || '-';
     const driverEmail = driver.email || '-';
     const driverCity = driver.city || '-';
@@ -123,7 +126,7 @@ export default function VehicleDetails() {
     const status =
       driver.vehicleStepStatus
         ? (driver.vehicleStepStatus.charAt(0).toUpperCase() + driver.vehicleStepStatus.slice(1))
-        : (apiVehicle.status || 'Active');
+        : (apiVehicle.status || '-');
 
     // Photos from API
     // "photos": { "front": "...", "rear": "...", "interior": "..." }
@@ -211,8 +214,6 @@ export default function VehicleDetails() {
         validity: 'Verified',
       });
     }
-
-    const isBus = (categoryName || '').toLowerCase().includes('bus') || (typeName || '').toLowerCase().includes('bus');
 
     return {
       id: vId,
@@ -373,22 +374,28 @@ export default function VehicleDetails() {
 
                 <div className="flex items-center gap-1.5 pt-0.5">
                   {/* Vehicle Type Pill */}
-                  <span className="inline-flex items-center gap-1 text-xs lg:text-[13px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100 shadow-2xs shrink-0">
-                    <img src={vehicleCarIcon} alt={vehicle.vehicleType} className="w-3.5 h-3.5 object-contain shrink-0" />
-                    <span>{vehicle.vehicleType}</span>
-                  </span>
-
-                  {/* Usage Type Pill */}
-                  <span className="inline-flex items-center gap-1 text-xs lg:text-[13px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100 shadow-2xs shrink-0">
-                    <img src={briefcaseIcon} alt={vehicle.usageType} className="w-3.5 h-3.5 object-contain shrink-0" />
-                    <span>{vehicle.usageType}</span>
-                  </span>
+                  {vehicle.vehicleType && vehicle.vehicleType !== '-' && (
+                    <span className="inline-flex items-center gap-1 text-xs lg:text-[13px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100 shadow-2xs shrink-0">
+                      <img src={vehicleCarIcon} alt={vehicle.vehicleType} className="w-3.5 h-3.5 object-contain shrink-0" />
+                      <span>{vehicle.vehicleType}</span>
+                    </span>
+                  )}
 
                   {/* Status Pill */}
-                  <span className="inline-flex items-center gap-1 text-xs lg:text-[13px] font-bold text-white bg-emerald-600 px-2.5 py-1 rounded-full shadow-2xs shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white shrink-0" />
-                    <span>{vehicle.status}</span>
-                  </span>
+                  {vehicle.status && vehicle.status !== '-' && (
+                    <span
+                      className={`inline-flex items-center gap-1 text-xs lg:text-[13px] font-bold text-white px-2.5 py-1 rounded-full shadow-2xs shrink-0 ${
+                        vehicle.status.toLowerCase() === 'approved' || vehicle.status.toLowerCase() === 'active'
+                          ? 'bg-emerald-600'
+                          : vehicle.status.toLowerCase() === 'rejected' || vehicle.status.toLowerCase() === 'blocked'
+                          ? 'bg-rose-600'
+                          : 'bg-amber-500'
+                      }`}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-white shrink-0" />
+                      <span>{vehicle.status}</span>
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -405,7 +412,7 @@ export default function VehicleDetails() {
                 </div>
                 <div className="leading-tight">
                   <p className="text-[11px] lg:text-xs font-bold text-slate-500">Brand</p>
-                  <p className="text-sm lg:text-[16px] font-black text-black">{vehicle.brand || 'Tata'}</p>
+                  <p className="text-sm lg:text-[16px] font-black text-black">{vehicle.brand || '-'}</p>
                 </div>
               </div>
 
@@ -419,7 +426,7 @@ export default function VehicleDetails() {
                 </div>
                 <div className="leading-tight">
                   <p className="text-[11px] lg:text-xs font-bold text-slate-500">Model</p>
-                  <p className="text-sm lg:text-[16px] font-black text-black">{vehicle.model || 'Starbus'}</p>
+                  <p className="text-sm lg:text-[16px] font-black text-black">{vehicle.model || '-'}</p>
                 </div>
               </div>
 
@@ -456,18 +463,26 @@ export default function VehicleDetails() {
                   {vehicle.vehicleNumber}
                 </h2>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100 shadow-2xs">
-                    <img src={vehicleCarIcon} alt={vehicle.vehicleType} className="w-3 h-3 object-contain shrink-0" />
-                    <span>{vehicle.vehicleType}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100 shadow-2xs">
-                    <img src={briefcaseIcon} alt={vehicle.usageType} className="w-3 h-3 object-contain shrink-0" />
-                    <span>{vehicle.usageType}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-white bg-emerald-600 px-2 py-0.5 rounded-full shadow-2xs">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white shrink-0" />
-                    <span>{vehicle.status}</span>
-                  </span>
+                  {vehicle.vehicleType && vehicle.vehicleType !== '-' && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100 shadow-2xs">
+                      <img src={vehicleCarIcon} alt={vehicle.vehicleType} className="w-3 h-3 object-contain shrink-0" />
+                      <span>{vehicle.vehicleType}</span>
+                    </span>
+                  )}
+                  {vehicle.status && vehicle.status !== '-' && (
+                    <span
+                      className={`inline-flex items-center gap-1 text-[10px] font-bold text-white px-2 py-0.5 rounded-full shadow-2xs ${
+                        vehicle.status.toLowerCase() === 'approved' || vehicle.status.toLowerCase() === 'active'
+                          ? 'bg-emerald-600'
+                          : vehicle.status.toLowerCase() === 'rejected' || vehicle.status.toLowerCase() === 'blocked'
+                          ? 'bg-rose-600'
+                          : 'bg-amber-500'
+                      }`}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-white shrink-0" />
+                      <span>{vehicle.status}</span>
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -484,7 +499,7 @@ export default function VehicleDetails() {
                 </div>
                 <div className="leading-tight">
                   <p className="text-[10px] font-bold text-slate-500">Brand</p>
-                  <p className="text-xs font-black text-black">{vehicle.brand || 'Tata'}</p>
+                  <p className="text-xs font-black text-black">{vehicle.brand || '-'}</p>
                 </div>
               </div>
 
@@ -497,7 +512,7 @@ export default function VehicleDetails() {
                 </div>
                 <div className="leading-tight">
                   <p className="text-[10px] font-bold text-slate-500">Model</p>
-                  <p className="text-xs font-black text-black">{vehicle.model || 'Starbus'}</p>
+                  <p className="text-xs font-black text-black">{vehicle.model || '-'}</p>
                 </div>
               </div>
 
@@ -568,11 +583,20 @@ export default function VehicleDetails() {
               </div>
 
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 pt-3">
-                <img
-                  src={vehicle.driver?.avatar || vehicle.driverAvatar}
-                  alt={vehicle.driver?.name || vehicle.driverName}
-                  className="w-[52px] h-[52px] sm:w-14 sm:h-14 rounded-full object-cover border-2 border-amber-300 ring-2 ring-amber-100 shrink-0"
-                />
+                {(vehicle.driver?.avatar || vehicle.driverAvatar) ? (
+                  <img
+                    src={vehicle.driver?.avatar || vehicle.driverAvatar}
+                    alt={vehicle.driver?.name || vehicle.driverName}
+                    className="w-[52px] h-[52px] sm:w-14 sm:h-14 rounded-full object-cover border-2 border-amber-300 ring-2 ring-amber-100 shrink-0"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  <div className="w-[52px] h-[52px] sm:w-14 sm:h-14 rounded-full bg-amber-100 border-2 border-amber-300 text-amber-800 font-bold flex items-center justify-center text-lg uppercase shrink-0">
+                    {(vehicle.driver?.name || vehicle.driverName || 'D').charAt(0)}
+                  </div>
+                )}
                 <div className="space-y-0.5">
                   <h4 className="text-base sm:text-lg font-bold text-black leading-tight">
                     {vehicle.driver?.name || vehicle.driverName}

@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import {
   Star,
   ListFilter,
@@ -144,7 +145,6 @@ const normalizeReview = (r, idx) => {
 };
 
 export default function RatingsReviews() {
-  const [activeTab, setActiveTab] = useState('All Reviews');
   const [searchTerm, setSearchTerm] = useState('');
   const [ratingFilter, setRatingFilter] = useState('All');
   const [roleFilter, setRoleFilter] = useState('All');
@@ -183,28 +183,19 @@ export default function RatingsReviews() {
     });
   };
 
-  // Scroll to top on page or tab change
+  // Scroll to top on page change
   useEffect(() => {
     const mainEl = document.querySelector('main');
     if (mainEl) {
       mainEl.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     }
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  }, [currentPage, activeTab]);
-
-  // Map active tab to reviewerRole query param
-  const reviewerRoleParam =
-    activeTab === 'Passenger Reviews'
-      ? 'passenger'
-      : activeTab === 'Driver Reviews'
-      ? 'driver'
-      : undefined;
+  }, [currentPage]);
 
   // Direct query parameters passed straight to API without unnecessary conditions
   const queryParams = {
     page: currentPage,
     limit: entriesPerPage,
-    ...(reviewerRoleParam && { reviewerRole: reviewerRoleParam }),
     ...(appliedFilters.rating && { rating: appliedFilters.rating }),
     ...(appliedFilters.dateFrom && { dateFrom: appliedFilters.dateFrom }),
     ...(appliedFilters.dateTo && { dateTo: appliedFilters.dateTo }),
@@ -267,13 +258,6 @@ export default function RatingsReviews() {
     });
   };
 
-  // Tab definitions
-  const tabs = [
-    { id: 'All Reviews', label: 'All Reviews', icon: ListFilter },
-    { id: 'Passenger Reviews', label: 'Passenger Reviews', iconImg: group10Icon },
-    { id: 'Driver Reviews', label: 'Driver Reviews', iconImg: driverIcon },
-  ];
-
   // Helper for rendering 5 stars
   const renderStars = (rating) => {
     const fullStars = Math.floor(rating);
@@ -285,13 +269,12 @@ export default function RatingsReviews() {
           return (
             <Star
               key={i}
-              className={`w-4.5 h-4.5 sm:w-5 sm:h-5 ${
-                isFilled
-                  ? 'text-amber-400 fill-amber-400'
-                  : hasHalf && i === fullStars + 1
+              className={`w-4.5 h-4.5 sm:w-5 sm:h-5 ${isFilled
+                ? 'text-amber-400 fill-amber-400'
+                : hasHalf && i === fullStars + 1
                   ? 'text-amber-400 fill-amber-200'
                   : 'text-slate-200 fill-slate-200'
-              }`}
+                }`}
             />
           );
         })}
@@ -309,6 +292,56 @@ export default function RatingsReviews() {
       return true;
     });
   }, [allReviews, appliedFilters.targetRole]);
+
+  // Export filtered reviews as CSV
+  const handleExportReviews = () => {
+    if (!filteredReviews || filteredReviews.length === 0) {
+      toast.error('No data available');
+      return;
+    }
+
+    const headers = [
+      '#',
+      'Reviewer',
+      'Reviewer Role',
+      'Review For',
+      'Target Role',
+      'Rating',
+      'Review',
+      'Ride ID',
+      'Date & Time',
+    ];
+
+    const rows = filteredReviews.map((item, idx) => [
+      (currentPage - 1) * entriesPerPage + idx + 1,
+      item.reviewerName ?? '-',
+      item.reviewerRole ?? '-',
+      item.targetName ?? '-',
+      item.targetRole ?? '-',
+      item.rating ?? 0,
+      item.review ?? item.comment ?? '-',
+      item.rideId ?? '-',
+      item.dateTime ?? '-',
+    ]);
+
+    const csvContent = [
+      headers.join(','),
+      ...rows.map((row) =>
+        row.map((val) => `"${String(val).replace(/"/g, '""')}"`).join(',')
+      ),
+    ].join('\n');
+
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateStr = new Date().toISOString().slice(0, 10);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `reviews_${dateStr}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   const reviewStatsItems = [
     {
@@ -373,38 +406,7 @@ export default function RatingsReviews() {
       />
 
       {/* =========================================================
-          2. FILTER TABS: All Reviews, Passenger Reviews, Driver Reviews
-          ========================================================= */}
-      <div className="flex items-center gap-2.5 overflow-x-auto scrollbar-none py-1">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => {
-                setActiveTab(tab.id);
-                setCurrentPage(1);
-              }}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs ${
-                isActive
-                  ? 'bg-[#fed011] text-black shadow-xs font-black'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              {tab.iconImg ? (
-                <img src={tab.iconImg} alt={tab.label} className="w-4 h-4 object-contain" />
-              ) : Icon ? (
-                <Icon className="w-4 h-4 shrink-0" />
-              ) : null}
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* =========================================================
-          3. SEARCH & CONTROLS FILTER BAR (Responsive)
+          2. SEARCH & CONTROLS FILTER BAR (Responsive)
           ========================================================= */}
       <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-gray-100 shadow-2xs flex flex-col xl:flex-row items-stretch xl:items-end justify-between gap-2.5">
         {/* Search by Name, Ride ID or Review */}
@@ -440,9 +442,8 @@ export default function RatingsReviews() {
             >
               <span className="truncate">{ratingFilter === 'All' ? 'All Ratings' : `${ratingFilter} Star`}</span>
               <ChevronDown
-                className={`w-4 h-4 text-slate-400 transition-transform ${
-                  ratingDropdownOpen ? 'rotate-180' : ''
-                }`}
+                className={`w-4 h-4 text-slate-400 transition-transform ${ratingDropdownOpen ? 'rotate-180' : ''
+                  }`}
               />
             </button>
 
@@ -459,11 +460,10 @@ export default function RatingsReviews() {
                         setRatingFilter(r);
                         setRatingDropdownOpen(false);
                       }}
-                      className={`w-full text-left px-3 py-2 rounded-xl text-xs sm:text-[13px] font-semibold transition-all cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#fed011] text-black shadow-2xs font-bold'
-                          : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
-                      }`}
+                      className={`w-full text-left px-3 py-2 rounded-xl text-xs sm:text-[13px] font-semibold transition-all cursor-pointer ${isSelected
+                        ? 'bg-[#fed011] text-black shadow-2xs font-bold'
+                        : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                        }`}
                     >
                       {r === 'All' ? 'All Ratings' : `${r} Star`}
                     </button>
@@ -496,9 +496,8 @@ export default function RatingsReviews() {
                 <span className="truncate">{roleFilter === 'All' ? 'All Roles' : `For ${roleFilter}`}</span>
               </span>
               <ChevronDown
-                className={`w-4 h-4 text-slate-400 transition-transform ${
-                  roleDropdownOpen ? 'rotate-180' : ''
-                }`}
+                className={`w-4 h-4 text-slate-400 transition-transform ${roleDropdownOpen ? 'rotate-180' : ''
+                  }`}
               />
             </button>
 
@@ -515,11 +514,10 @@ export default function RatingsReviews() {
                         setRoleFilter(rf);
                         setRoleDropdownOpen(false);
                       }}
-                      className={`w-full text-left px-3 py-2 rounded-xl text-xs sm:text-[13px] font-semibold transition-all cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#fed011] text-black shadow-2xs font-bold'
-                          : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
-                      }`}
+                      className={`w-full text-left px-3 py-2 rounded-xl text-xs sm:text-[13px] font-semibold transition-all cursor-pointer ${isSelected
+                        ? 'bg-[#fed011] text-black shadow-2xs font-bold'
+                        : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                        }`}
                     >
                       {rf === 'All' ? 'All Roles' : `For ${rf}`}
                     </button>
@@ -686,13 +684,12 @@ export default function RatingsReviews() {
                                 }
                               }
                             }}
-                            className={`w-7 h-6.5 max-sm:mx-auto text-[11px] font-medium rounded-md flex items-center justify-center transition-all cursor-pointer ${
-                              isStart || isEnd
-                                ? 'bg-[#fed011] text-black font-bold shadow-2xs'
-                                : inRange
+                            className={`w-7 h-6.5 max-sm:mx-auto text-[11px] font-medium rounded-md flex items-center justify-center transition-all cursor-pointer ${isStart || isEnd
+                              ? 'bg-[#fed011] text-black font-bold shadow-2xs'
+                              : inRange
                                 ? 'bg-amber-100 text-amber-900 rounded-none max-sm:w-full'
                                 : 'text-slate-700 hover:bg-white hover:text-slate-900'
-                            }`}
+                              }`}
                           >
                             {day}
                           </button>
@@ -732,24 +729,24 @@ export default function RatingsReviews() {
             )}
           </div>
 
-          {/* Reset Button */}
-          <button
-            onClick={handleReset}
-            type="button"
-            className="flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-bold text-slate-700 bg-white hover:bg-slate-50 border border-gray-200 rounded-xl transition-all cursor-pointer max-sm:w-full max-sm:mt-1 shadow-2xs"
-          >
-            <RotateCcw className="w-4 h-4" />
-            Reset
-          </button>
-
           {/* Apply Button */}
           <button
             type="button"
             onClick={handleApply}
-            className="flex items-center justify-center gap-1.5 px-5 py-2 text-sm font-bold text-black bg-[#fed011] hover:bg-amber-400 rounded-xl shadow-xs transition-all cursor-pointer max-sm:w-full"
+            className="flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-bold text-black bg-[#fed011] hover:bg-amber-400 rounded-xl shadow-xs transition-all cursor-pointer max-sm:w-full shrink-0 whitespace-nowrap"
           >
             <Filter className="w-4 h-4 fill-black" />
-            Apply
+            <span>Apply</span>
+          </button>
+
+          {/* Export Button */}
+          <button
+            type="button"
+            onClick={handleExportReviews}
+            className="flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-bold text-black bg-[#fed011] hover:bg-amber-400 rounded-xl shadow-xs transition-all cursor-pointer max-sm:w-full shrink-0 whitespace-nowrap"
+          >
+            <Download className="w-4 h-4 stroke-[2.4]" />
+            <span>Export</span>
           </button>
         </div>
       </div>

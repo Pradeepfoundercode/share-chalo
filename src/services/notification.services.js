@@ -21,3 +21,9 @@ export const createNotificationApi = async (payload) => {
   const { data } = await API.post("/admins/notifications", payload);
   return data;
 };
+
+// DELETE Notification by ID
+export const deleteNotificationApi = async (notifId) => {
+  const { data } = await API.delete(`/admins/notifications/${notifId}`);
+  return data;
+};

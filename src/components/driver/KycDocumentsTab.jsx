@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import vehicleDocumentIcon from '../../assets/common/vehicle-document.svg';
 import driverKycIcon from '../../assets/drivers/Group-9-f29c03.svg';
 import {
-  Check,
   Eye,
   Download,
   X
@@ -56,18 +55,29 @@ export default function KycDocumentsTab({ driver }) {
     {
       id: 'aadhaar',
       title: 'Identity Proof (Aadhaar)',
-      number: `Aadhaar No.: ${driver.aadhaarNo || 'XXXX-XXXX-6789'}`,
+      number: `Aadhaar No.: ${driver.aadhaarNo || '-'}`,
       validity: null,
-      status: driver.kycStatus ? (driver.kycStatus.charAt(0).toUpperCase() + driver.kycStatus.slice(1)) : 'Approved',
       previewImg: driver.identityProofUrl || '',
       hasDownload: true,
       hasView: true,
     },
+    ...(driver.panImageUrl
+      ? [
+          {
+            id: 'pan',
+            title: 'PAN Card',
+            number: `PAN No.: ${driver.panNumber || '-'}`,
+            validity: null,
+            previewImg: driver.panImageUrl,
+            hasDownload: true,
+            hasView: true,
+          },
+        ]
+      : []),
     {
       id: 'selfie',
       title: 'Selfie / Live Photo',
       subtitle: 'Verified at the time of registration',
-      status: driver.profileStatus ? (driver.profileStatus.charAt(0).toUpperCase() + driver.profileStatus.slice(1)) : 'Approved',
       previewImg: driver.avatar || '',
       hasDownload: false,
       hasView: true,
@@ -115,14 +125,6 @@ export default function KycDocumentsTab({ driver }) {
         detail2: 'Valid Till: 31 Dec 2027',
         status: 'Approved',
         previewImg: driver.fitnessCertificateUrl || '',
-      },
-      {
-        id: 'route_permit',
-        title: 'Route Permit',
-        detail1: 'Permit No.: RP/BR/2026/7788',
-        detail2: 'Route: Intercity Express',
-        status: 'Approved',
-        previewImg: driver.routePermitUrl || '',
       },
     ]
     : [
@@ -211,13 +213,8 @@ export default function KycDocumentsTab({ driver }) {
                 </div>
               </div>
 
-              {/* Bottom/Right Action buttons & status tag (Stacks on mobile) */}
-              <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto pt-2 sm:pt-0 mt-1 sm:mt-0 border-t sm:border-0 border-slate-200/50 shrink-0 gap-2.5">
-                <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold text-emerald-600 bg-emerald-50 px-2 sm:px-2.5 py-0.5 rounded-full border border-emerald-100">
-                  <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[3]" />
-                  {doc.status}
-                </span>
-
+              {/* Bottom/Right Action buttons (View & Download only) */}
+              <div className="flex items-center justify-end w-full sm:w-auto pt-2 sm:pt-0 mt-1 sm:mt-0 border-t sm:border-0 border-slate-200/50 shrink-0 gap-2.5">
                 <div className="flex items-center gap-1">
                   {doc.hasView && (
                     <button
@@ -263,7 +260,7 @@ export default function KycDocumentsTab({ driver }) {
             <img src={vehicleDocumentIcon} alt="Vehicle Documents" className="w-full h-full object-contain" />
           </div>
           <h3 className="text-sm sm:text-base font-black text-black">
-            Vehicle Documents ({isBus ? 'Commercial Bus' : 'Private Car'})
+            Vehicle Documents
           </h3>
         </div>
 
@@ -311,13 +308,8 @@ export default function KycDocumentsTab({ driver }) {
                 </div>
               </div>
 
-              {/* Bottom/Right Action buttons & status tag */}
-              <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto pt-2 sm:pt-0 mt-1 sm:mt-0 border-t sm:border-0 border-slate-200/50 shrink-0 gap-2">
-                <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-                  <Check className="w-3 h-3 stroke-[3]" />
-                  {doc.status}
-                </span>
-
+              {/* Bottom/Right Action buttons (View & Download only) */}
+              <div className="flex items-center justify-end w-full sm:w-auto pt-2 sm:pt-0 mt-1 sm:mt-0 border-t sm:border-0 border-slate-200/50 shrink-0 gap-2">
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => doc.previewImg && setPreviewPhoto({ img: doc.previewImg, title: doc.title })}

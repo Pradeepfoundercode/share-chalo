@@ -3,7 +3,6 @@ import {
   Menu,
   X,
   Search,
-  Bell,
   User,
   LogOut,
   ChevronDown,
@@ -12,6 +11,7 @@ import {
 import { useAuthStore } from '../../store/authStore';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
+import notificationBellIcon from '../../assets/Vector (16).svg';
 
 export default function Header({ toggleSidebar, isSidebarOpen }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -189,21 +189,28 @@ export default function Header({ toggleSidebar, isSidebarOpen }) {
       {/* Right: Search, Notifications & Admin Profile Dropdown */}
       <div className="flex items-center gap-2 sm:gap-6 shrink-0 ml-2">
         {/* Search Bar (Desktop Only) */}
-        <div className="relative hidden md:block w-80 lg:w-[440px] xl:w-[480px]">
+        {/* <div className="relative hidden md:block w-80 lg:w-[440px] xl:w-[480px]">
           <Search className="w-4.5 h-4.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
             type="text"
             placeholder="Search by Driver, Passenger, Ride, Booking..."
             className="w-full pl-10 pr-4 py-2 text-sm rounded-full border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 transition-all placeholder:text-slate-400 shadow-2xs"
           />
-        </div>
+        </div> */}
 
         {/* Right Group: Notification Bell & Profile */}
         <div className="flex items-center gap-1 sm:gap-2.5">
           {/* Notification Bell */}
-          <button className="relative p-1.5 sm:p-2 rounded-full text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer">
-            <Bell className="w-4.5 h-4.5 sm:w-5 sm:h-5" strokeWidth={2} />
-            <span className="absolute top-1 right-1 sm:top-1.5 sm:right-1.5 w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-500 ring-2 ring-white" />
+          <button
+            onClick={() => navigate('/notifications')}
+            className="relative p-1.5 sm:p-2 rounded-full text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer flex items-center justify-center"
+            title="Notifications"
+          >
+            <img
+              src={notificationBellIcon}
+              alt="Notifications"
+              className="w-4 h-5 sm:w-4.5 sm:h-5.5 object-contain"
+            />
           </button>
 
           {/* Admin Profile with Down Arrow Dropdown */}

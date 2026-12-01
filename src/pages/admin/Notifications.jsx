@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import {
   Bell,
   CheckCircle2,
@@ -10,6 +11,7 @@ import {
   Search,
   Users,
   Eye,
+  Trash2,
   Car,
   AlertTriangle,
   X,
@@ -22,7 +24,7 @@ import {
   Filter,
   Loader2
 } from 'lucide-react';
-import { getNotificationsApi } from '../../services/notification.services';
+import { getNotificationsApi, deleteNotificationApi } from '../../services/notification.services';
 import Pagination from '../../components/common/Pagination';
 import StatsCards from '../../components/common/StatsCards';
 
@@ -36,10 +38,12 @@ import sendPlaneIcon from '../../assets/notifications/send-plane-icon.svg';
 
 export default function Notifications() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState('Notifications List');
+  const [deleteModal, setDeleteModal] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRecipient, setSelectedRecipient] = useState('All Recipients');
-  const [selectedStatus, setSelectedStatus] = useState('All Statuses');
+  const [selectedStatus, setSelectedStatus] = useState('All Status');
   const [recipientDropdownOpen, setRecipientDropdownOpen] = useState(false);
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
   const [startDate, setStartDate] = useState('');
@@ -55,7 +59,7 @@ export default function Notifications() {
   const [appliedFilters, setAppliedFilters] = useState({
     search: '',
     recipient: 'All Recipients',
-    status: 'All Statuses',
+    status: 'All Status',
     startDate: '',
     endDate: '',
   });
@@ -79,6 +83,19 @@ export default function Notifications() {
         page: currentPage,
         limit: entriesPerPage,
       }),
+  });
+
+  // Delete Notification mutation
+  const deleteNotificationMutation = useMutation({
+    mutationFn: deleteNotificationApi,
+    onSuccess: (data) => {
+      toast.success(data?.message || 'Notification deleted successfully');
+      setDeleteModal(null);
+      queryClient.invalidateQueries({ queryKey: ['admin-notifications'] });
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.message || 'Failed to delete notification');
+    },
   });
 
   // Extract raw notifications array safely from API
@@ -182,7 +199,7 @@ export default function Notifications() {
   const handleReset = () => {
     setSearchTerm('');
     setSelectedRecipient('All Recipients');
-    setSelectedStatus('All Statuses');
+    setSelectedStatus('All Status');
     setStartDate('');
     setEndDate('');
     setTempStart('');
@@ -193,7 +210,7 @@ export default function Notifications() {
     setAppliedFilters({
       search: '',
       recipient: 'All Recipients',
-      status: 'All Statuses',
+      status: 'All Status',
       startDate: '',
       endDate: '',
     });
@@ -348,7 +365,7 @@ export default function Notifications() {
         item.recipient.toLowerCase().includes(appliedFilters.recipient.toLowerCase());
 
       const matchesStatus =
-        appliedFilters.status === 'All Statuses' ||
+        appliedFilters.status === 'All Status' ||
         appliedFilters.status === 'All Status' ||
         appliedFilters.status === 'All' ||
         item.status.toLowerCase() === appliedFilters.status.toLowerCase();
@@ -532,7 +549,7 @@ export default function Notifications() {
             {statusDropdownOpen && (
               <div className="absolute left-0 max-sm:right-0 mt-1.5 sm:w-40 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-40 space-y-0.5 animate-in fade-in zoom-in-95">
                 {[
-                  'All Statuses',
+                  'All Status',
                   'Sent',
                   'Scheduled',
                   'Failed'
@@ -795,9 +812,8 @@ export default function Notifications() {
               <tr className="bg-[#feea98]/60 text-slate-900 font-black border-b border-amber-200/60 text-sm sm:text-base">
                 <th className="py-2.5 px-3.5 text-center w-12 whitespace-nowrap">#</th>
                 <th className="py-2.5 px-3.5 whitespace-nowrap">Title</th>
-                <th className="py-2.5 px-3.5 whitespace-nowrap">Message (Preview)</th>
-                <th className="py-2.5 px-3.5 whitespace-nowrap">Recipient</th>
-                <th className="py-2.5 px-3.5 whitespace-nowrap">Sent / Scheduled On</th>
+                <th className="py-2.5 px-3.5 whitespace-nowrap">Message</th>
+                <th className="py-2.5 px-3.5 whitespace-nowrap">Sent</th>
                 <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Status</th>
                 <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Action</th>
               </tr>
@@ -805,7 +821,7 @@ export default function Notifications() {
             <tbody className="divide-y divide-slate-100 font-semibold text-slate-800">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center">
+                  <td colSpan={6} className="py-12 text-center">
                     <div className="flex items-center justify-center gap-2 text-slate-500 font-semibold text-sm">
                       <Loader2 className="w-5 h-5 animate-spin text-amber-500" />
                       Loading notifications...
@@ -814,7 +830,7 @@ export default function Notifications() {
                 </tr>
               ) : displayNotifications.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400 font-bold text-sm sm:text-base">
+                  <td colSpan={6} className="py-8 text-center text-slate-400 font-bold text-sm sm:text-base">
                     No notifications found matching your criteria.
                   </td>
                 </tr>
@@ -844,11 +860,6 @@ export default function Notifications() {
                       </span>
                     </td>
 
-                    {/* Recipient */}
-                    <td className="py-2 px-3.5 whitespace-nowrap">
-                      {renderRecipientBadge(item.recipient)}
-                    </td>
-
                     {/* Sent / Scheduled On */}
                     <td className="py-2 px-3.5 whitespace-nowrap font-medium text-slate-700 text-xs sm:text-sm">
                       {item.sentOn}
@@ -861,17 +872,30 @@ export default function Notifications() {
 
                     {/* Action */}
                     <td className="py-2 px-3.5 text-center whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          navigate(`/notifications/${item.rawId || item.id || item.numericId}`, { state: { notification: item } });
-                        }}
-                        className="p-1.5 rounded-full hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer inline-flex items-center justify-center"
-                        title="View Notification Details"
-                      >
-                        <Eye className="w-4.5 h-4.5 text-slate-800" />
-                      </button>
+                      <div className="inline-flex items-center justify-center gap-1">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/notifications/${item.rawId || item.id || item.numericId}`, { state: { notification: item } });
+                          }}
+                          className="p-1.5 rounded-full hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer inline-flex items-center justify-center"
+                          title="View Notification Details"
+                        >
+                          <Eye className="w-4.5 h-4.5 text-slate-800" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteModal(item);
+                          }}
+                          className="p-1.5 rounded-full hover:bg-rose-50 text-rose-500 hover:text-rose-700 transition-colors cursor-pointer inline-flex items-center justify-center"
+                          title="Delete Notification"
+                        >
+                          <Trash2 className="w-4.5 h-4.5 stroke-[2]" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -894,6 +918,67 @@ export default function Notifications() {
           itemLabel="notifications"
         />
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {deleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-2xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl p-5 sm:p-6 max-w-sm w-full shadow-2xl border border-slate-100 text-center space-y-4 animate-in zoom-in-95 duration-150">
+            <div className="w-14 h-14 rounded-full mx-auto flex items-center justify-center bg-rose-50 border border-rose-200/80 text-rose-500 shadow-2xs">
+              <Trash2 className="w-7 h-7 stroke-[2.2] text-rose-500" />
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="text-lg sm:text-xl font-bold text-slate-900">
+                Delete Notification
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 font-medium leading-relaxed">
+                Are you sure you want to delete{' '}
+                <span className="font-bold text-slate-900">
+                  {deleteModal.title || `#${deleteModal.rawId || deleteModal.id || deleteModal.numericId}`}
+                </span>
+                ?
+              </p>
+            </div>
+
+            {deleteNotificationMutation.isError && (
+              <p className="text-xs font-semibold text-rose-600 bg-rose-50 p-2.5 rounded-xl border border-rose-100">
+                {deleteNotificationMutation.error?.response?.data?.message ||
+                  'Failed to delete notification. Please try again.'}
+              </p>
+            )}
+
+            <div className="flex items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={deleteNotificationMutation.isPending}
+                onClick={() => setDeleteModal(null)}
+                className="flex-1 py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleteNotificationMutation.isPending}
+                onClick={() =>
+                  deleteNotificationMutation.mutate(
+                    deleteModal.rawId || deleteModal.id || deleteModal.numericId
+                  )
+                }
+                className="flex-1 py-2.5 px-3 bg-rose-500 hover:bg-rose-600 text-white text-sm font-bold rounded-xl transition-all shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                {deleteNotificationMutation.isPending ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <span>Delete</span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

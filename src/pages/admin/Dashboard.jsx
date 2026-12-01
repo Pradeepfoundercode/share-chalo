@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import goldenWavesBg from '../../assets/dashboard/Golden Wavy Gradient Banner.png';
 import driversIcon from '../../assets/common/Group (1).svg';
 import passengersIcon from '../../assets/common/Group (6).svg';
@@ -23,68 +25,389 @@ import vehicleDocsApprovalIcon from '../../assets/dashboard/vehicle-docs-approva
 import withdrawalApprovalIcon from '../../assets/dashboard/wallets.svg';
 import cashCommissionApprovalIcon from '../../assets/dashboard/cash-commission-approval.svg';
 import {
-  Users,
-  User,
-  Car,
-  Ticket,
   Wallet,
-  Coins,
-  Percent,
-  CreditCard,
-  Banknote,
-  RotateCcw,
-  BarChart3,
   Calendar,
-  CheckCircle2,
-  XCircle,
   X,
-  PlayCircle,
-  ShieldCheck,
   ChevronRight,
-  FileText,
-  IndianRupee,
+  ChevronLeft,
   ChevronDown,
-  Contact
+  RefreshCw
 } from 'lucide-react';
+import { getDashboardOverviewApi } from '../../services/dashboard.services';
+
+// Helpers to format currency and numbers cleanly
+const formatNumber = (val) => {
+  if (val === null || val === undefined) return '0';
+  return Number(val).toLocaleString('en-IN');
+};
+
+const formatCurrency = (val) => {
+  if (val === null || val === undefined) return '0';
+  return Number(val).toLocaleString('en-IN');
+};
 
 export default function Dashboard() {
+  const navigate = useNavigate();
+
+  // Filter State: 'Today' | 'This Week' | 'This Month' | 'Custom Range' (Default: 'Today')
   const [activeFilter, setActiveFilter] = useState('Today');
-  const [analyticsType, setAnalyticsType] = useState('Rides');
+  const [hoveredPoint, setHoveredPoint] = useState(null);
+
+  // Custom Date Range State
+  const [customRange, setCustomRange] = useState({ dateFrom: '', dateTo: '' });
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [calendarViewDate, setCalendarViewDate] = useState(new Date(2026, 10, 1));
+  const [tempStart, setTempStart] = useState('');
+  const [tempEnd, setTempEnd] = useState('');
+
+  // Prepare query parameters based on active filter
+  const queryParams = useMemo(() => {
+    if (activeFilter === 'Custom Range' && customRange.dateFrom && customRange.dateTo) {
+      return {
+        dateFrom: customRange.dateFrom,
+        dateTo: customRange.dateTo,
+      };
+    }
+    const timeframeMap = {
+      'Today': 'today',
+      'This Week': 'this_weak',
+      'This Month': 'this_month',
+    };
+    return {
+      timeframe: timeframeMap[activeFilter] || 'today',
+    };
+  }, [activeFilter, customRange]);
+
+  // Fetch Dashboard Overview API
+  const {
+    data: dashboardResponse,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useQuery({
+    queryKey: ['admin-dashboard', queryParams],
+    queryFn: () => getDashboardOverviewApi(queryParams),
+  });
+
+  const data = dashboardResponse?.data || {};
+  const summaryCards = data?.summaryCards || {};
+  const financialOverview = data?.financialOverview || {};
+  const rideAnalytics = data?.rideAnalytics || {};
+  const bookingOverview = data?.bookingOverview || {};
+  const pendingApprovals = data?.pendingApprovals || {};
 
   const timeFilters = ['Today', 'This Week', 'This Month'];
 
+  // Helper to render trend badge
+  const renderTrendBadge = (trend) => {
+    if (!trend) return null;
+    const isPositive = trend.startsWith('+') && !trend.includes('+0.0%');
+    const isNegative = trend.startsWith('-');
+
+    let colorClasses = 'text-slate-700 bg-slate-50 border-slate-200/80';
+    let arrow = '';
+    if (isPositive) {
+      colorClasses = 'text-emerald-700 bg-emerald-50 border-emerald-200/80';
+      arrow = '↑ ';
+    } else if (isNegative) {
+      colorClasses = 'text-rose-700 bg-rose-50 border-rose-200/80';
+      arrow = '↓ ';
+    }
+
+    return (
+      <span
+        className={`absolute right-2 bottom-1.5 sm:right-3 sm:bottom-2.5 z-10 text-[9px] sm:text-xs font-bold border px-1.5 py-0.5 sm:px-2 rounded-full shadow-2xs ${colorClasses}`}
+      >
+        {arrow}{trend}
+      </span>
+    );
+  };
+
+  // Helper to format chart tooltip date
+  const formatDateTooltip = (dateStr) => {
+    if (!dateStr) return '';
+    try {
+      const d = new Date(dateStr);
+      if (!isNaN(d.getTime())) {
+        return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+    } catch (_) {}
+    return dateStr;
+  };
+
+  // Dynamic Chart calculations based on API data
+  const chartData = useMemo(() => {
+    return rideAnalytics?.chart || data?.chartTrends || [];
+  }, [rideAnalytics, data]);
+
+  // Chart scale: Fixed to 250 with 50-step intervals (0, 50, 100, 150, 200, 250)
+  const maxRides = 250;
+
+  const { pathD, areaD, points } = useMemo(() => {
+    if (!chartData || chartData.length === 0) {
+      return { pathD: '', areaD: '', points: [] };
+    }
+    const left = 35;
+    const right = 310;
+    const top = 25;
+    const bottom = 145;
+    const width = right - left;
+    const height = bottom - top;
+    const n = chartData.length;
+
+    const pts = chartData.map((item, idx) => {
+      const x = n > 1 ? left + (idx * width) / (n - 1) : left + width / 2;
+      const val = Number(item.rides || 0);
+      const y = bottom - (Math.min(val, maxRides) / maxRides) * height;
+      return { x, y, val, day: item.day, date: item.date };
+    });
+
+    let pD = '';
+    pts.forEach((p, i) => {
+      if (i === 0) pD += `M ${p.x},${p.y}`;
+      else {
+        const prev = pts[i - 1];
+        const cp1x = prev.x + (p.x - prev.x) / 2;
+        const cp1y = prev.y;
+        const cp2x = prev.x + (p.x - prev.x) / 2;
+        const cp2y = p.y;
+        pD += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${p.x},${p.y}`;
+      }
+    });
+
+    const aD = `${pD} L ${pts[pts.length - 1].x},${bottom} L ${pts[0].x},${bottom} Z`;
+
+    return { pathD: pD, areaD: aD, points: pts };
+  }, [chartData, maxRides]);
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-8">
       {/* Top Bar: Title & Time Filters */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-2">
-        <h2 className="text-xl sm:text-3xl font-bold tracking-tight">
-          Dashboard
-        </h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-xl sm:text-3xl font-bold tracking-tight text-slate-900">
+            Dashboard
+          </h2>
+        </div>
 
         {/* Filter Buttons */}
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap relative">
           {timeFilters.map((filter) => (
             <button
               key={filter}
-              onClick={() => setActiveFilter(filter)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
-                activeFilter === filter
+              onClick={() => {
+                setActiveFilter(filter);
+                setDatePickerOpen(false);
+              }}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                activeFilter === filter && !datePickerOpen
                   ? 'bg-[#fed011] text-black shadow-xs'
-                  : 'bg-white hover:bg-slate-50'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
             >
               {filter}
             </button>
           ))}
 
-          <button className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-white border border-slate-200 hover:bg-slate-50">
-            <Calendar className="w-3.5 h-3.5" />
-            <span>Custom Range</span>
-          </button>
+          {/* Custom Range Button & Popover */}
+          <div className="relative">
+            <button
+              onClick={() => {
+                if (!datePickerOpen) {
+                  setTempStart(customRange.dateFrom);
+                  setTempEnd(customRange.dateTo);
+                  if (customRange.dateFrom) {
+                    const [y, m] = customRange.dateFrom.split('-').map(Number);
+                    if (y && m) setCalendarViewDate(new Date(y, m - 1, 1));
+                  }
+                }
+                setDatePickerOpen(!datePickerOpen);
+              }}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                activeFilter === 'Custom Range' || datePickerOpen
+                  ? 'bg-[#fed011] text-black border-amber-300 shadow-xs'
+                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <Calendar className={`w-3.5 h-3.5 ${activeFilter === 'Custom Range' || datePickerOpen ? 'text-black' : 'text-slate-600'}`} />
+              <span>Custom Range</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform ${
+                  activeFilter === 'Custom Range' || datePickerOpen ? 'text-black' : 'text-slate-400'
+                } ${datePickerOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {/* Custom Range Date Picker Popover */}
+            {datePickerOpen && (
+              <div className="absolute right-0 mt-1.5 w-68 sm:w-72 bg-white border border-slate-200 rounded-2xl shadow-xl p-3 z-50 space-y-2.5 animate-in fade-in zoom-in-95">
+                {/* Header */}
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <div className="flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-amber-500" />
+                    <span className="text-xs font-bold text-slate-900">
+                      Select Date Range
+                    </span>
+                  </div>
+                  {(tempStart || tempEnd || customRange.dateFrom || customRange.dateTo) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTempStart('');
+                        setTempEnd('');
+                        setCustomRange({ dateFrom: '', dateTo: '' });
+                      }}
+                      className="text-[10px] font-semibold text-rose-500 hover:text-rose-700 hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+
+                {/* Interactive Calendar Month View */}
+                <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-slate-800">
+                      {calendarViewDate.toLocaleString('default', {
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCalendarViewDate(
+                            new Date(
+                              calendarViewDate.getFullYear(),
+                              calendarViewDate.getMonth() - 1,
+                              1
+                            )
+                          )
+                        }
+                        className="p-1 hover:bg-white rounded-md text-slate-600 transition-colors cursor-pointer"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCalendarViewDate(
+                            new Date(
+                              calendarViewDate.getFullYear(),
+                              calendarViewDate.getMonth() + 1,
+                              1
+                            )
+                          )
+                        }
+                        className="p-1 hover:bg-white rounded-md text-slate-600 transition-colors cursor-pointer"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Day of week headers */}
+                  <div className="grid grid-cols-7 gap-0.5 text-center mb-1">
+                    {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
+                      <span key={d} className="text-[9px] font-bold text-slate-400">
+                        {d}
+                      </span>
+                    ))}
+                  </div>
+
+                  {/* Days grid */}
+                  <div className="grid grid-cols-7 gap-0.5">
+                    {(() => {
+                      const year = calendarViewDate.getFullYear();
+                      const month = calendarViewDate.getMonth();
+                      const firstDayIndex = new Date(year, month, 1).getDay();
+                      const totalDays = new Date(year, month + 1, 0).getDate();
+                      const days = [];
+
+                      for (let i = 0; i < firstDayIndex; i++) {
+                        days.push(
+                          <div key={`empty-${i}`} className="h-6 w-full" />
+                        );
+                      }
+
+                      for (let day = 1; day <= totalDays; day++) {
+                        const dateString = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                        const isStart = tempStart === dateString;
+                        const isEnd = tempEnd === dateString;
+                        const inRange =
+                          tempStart &&
+                          tempEnd &&
+                          dateString >= tempStart &&
+                          dateString <= tempEnd;
+
+                        days.push(
+                          <button
+                            key={day}
+                            type="button"
+                            onClick={() => {
+                              if (!tempStart || (tempStart && tempEnd)) {
+                                setTempStart(dateString);
+                                setTempEnd('');
+                              } else if (tempStart && !tempEnd) {
+                                if (dateString < tempStart) {
+                                  setTempEnd(tempStart);
+                                  setTempStart(dateString);
+                                } else {
+                                  setTempEnd(dateString);
+                                }
+                              }
+                            }}
+                            className={`h-6 text-[10px] rounded-md font-medium transition-colors cursor-pointer ${
+                              isStart || isEnd
+                                ? 'bg-[#fed011] text-black font-bold shadow-2xs'
+                                : inRange
+                                ? 'bg-amber-100 text-amber-900 rounded-none w-full'
+                                : 'text-slate-700 hover:bg-white hover:text-slate-900'
+                            }`}
+                          >
+                            {day}
+                          </button>
+                        );
+                      }
+                      return days;
+                    })()}
+                  </div>
+                </div>
+
+                {/* Footer Buttons */}
+                <div className="pt-0.5 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTempStart(customRange.dateFrom);
+                      setTempEnd(customRange.dateTo);
+                      setDatePickerOpen(false);
+                    }}
+                    className="flex-1 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!tempStart || !tempEnd}
+                    onClick={() => {
+                      setCustomRange({ dateFrom: tempStart, dateTo: tempEnd });
+                      setActiveFilter('Custom Range');
+                      setDatePickerOpen(false);
+                    }}
+                    className="flex-1 h-8 rounded-xl bg-[#fed011] hover:bg-amber-400 disabled:opacity-50 text-black text-xs font-bold shadow-xs cursor-pointer transition-colors"
+                  >
+                    Apply Range
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Row 1: 4 Key Stat Cards (2 columns x 2 rows on small devices) */}
+      {/* Row 1: 4 Key Stat Cards (Display Only - No Click) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
         {/* Card 1: Total Drivers */}
         <div className="bg-white rounded-2xl py-2 px-2.5 sm:p-4 min-h-[76px] sm:min-h-[120px] border border-slate-200/80 shadow-xs relative overflow-hidden flex flex-col justify-between">
@@ -98,16 +421,14 @@ export default function Dashboard() {
             </div>
             <div className="flex-1 min-w-0">
               <h3 className="text-sm sm:text-2xl font-extrabold text-slate-900 leading-tight">
-                1,250
+                {formatNumber(summaryCards?.totalDrivers?.count ?? data?.totalDrivers ?? 0)}
               </h3>
               <p className="text-[10px] sm:text-sm font-bold text-slate-800 mt-0.5 truncate">
                 Total Drivers
               </p>
             </div>
           </div>
-          <span className="absolute right-2 bottom-1.5 sm:right-3 sm:bottom-2.5 z-10 text-[9px] sm:text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 sm:px-2 rounded-full shadow-2xs">
-            ↑ +4.8%
-          </span>
+          {renderTrendBadge(summaryCards?.totalDrivers?.trend)}
           <div className="absolute inset-x-0 bottom-0 h-6 sm:h-10 pointer-events-none select-none overflow-hidden opacity-90">
             <img
               src={goldenWavesBg}
@@ -129,16 +450,14 @@ export default function Dashboard() {
             </div>
             <div className="flex-1 min-w-0">
               <h3 className="text-sm sm:text-2xl font-extrabold text-slate-900 leading-tight">
-                8,450
+                {formatNumber(summaryCards?.totalPassengers?.count ?? data?.totalPassengers ?? 0)}
               </h3>
               <p className="text-[10px] sm:text-sm font-bold text-slate-800 mt-0.5 truncate">
                 Total Passengers
               </p>
             </div>
           </div>
-          <span className="absolute right-2 bottom-1.5 sm:right-3 sm:bottom-2.5 z-10 text-[9px] sm:text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 sm:px-2 rounded-full shadow-2xs">
-            ↑ +6.3%
-          </span>
+          {renderTrendBadge(summaryCards?.totalPassengers?.trend)}
           <div className="absolute inset-x-0 bottom-0 h-6 sm:h-10 pointer-events-none select-none overflow-hidden opacity-90">
             <img
               src={goldenWavesBg}
@@ -160,16 +479,14 @@ export default function Dashboard() {
             </div>
             <div className="flex-1 min-w-0">
               <h3 className="text-sm sm:text-2xl font-extrabold text-slate-900 leading-tight">
-                185
+                {formatNumber(summaryCards?.activeRides?.count ?? data?.activeRides ?? 0)}
               </h3>
               <p className="text-[10px] sm:text-sm font-bold text-slate-800 mt-0.5 truncate">
                 Active Rides
               </p>
             </div>
           </div>
-          <span className="absolute right-2 bottom-1.5 sm:right-3 sm:bottom-2.5 z-10 text-[9px] sm:text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 sm:px-2 rounded-full shadow-2xs">
-            ↑ +3.1%
-          </span>
+          {renderTrendBadge(summaryCards?.activeRides?.trend)}
           <div className="absolute inset-x-0 bottom-0 h-6 sm:h-10 pointer-events-none select-none overflow-hidden opacity-90">
             <img
               src={goldenWavesBg}
@@ -191,16 +508,14 @@ export default function Dashboard() {
             </div>
             <div className="flex-1 min-w-0">
               <h3 className="text-sm sm:text-2xl font-extrabold text-slate-900 leading-tight">
-                520
+                {formatNumber(summaryCards?.totalBookings?.count ?? data?.totalBookings ?? 0)}
               </h3>
               <p className="text-[10px] sm:text-sm font-bold text-slate-800 mt-0.5 truncate">
                 Total Bookings
               </p>
             </div>
           </div>
-          <span className="absolute right-2 bottom-1.5 sm:right-3 sm:bottom-2.5 z-10 text-[9px] sm:text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 sm:px-2 rounded-full shadow-2xs">
-            ↑ +5.9%
-          </span>
+          {renderTrendBadge(summaryCards?.totalBookings?.trend)}
           <div className="absolute inset-x-0 bottom-0 h-6 sm:h-10 pointer-events-none select-none overflow-hidden opacity-90">
             <img
               src={goldenWavesBg}
@@ -213,62 +528,61 @@ export default function Dashboard() {
 
       {/* Row 2: Financial Overview & Ride Analytics */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
-        
         {/* Left: Financial Overview (5 cols) */}
         <div className="lg:col-span-5 bg-white rounded-2xl p-3 border border-slate-200/80 shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2 mb-4">
               <div className="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center text-amber-700">
-                <Wallet className="w-6 h-6" />
+                <Wallet className="w-5 h-5" />
               </div>
-              <h3 className="text-xl font-bold">Financial Overview</h3>
+              <h3 className="text-xl font-bold text-slate-900">Financial Overview</h3>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-              <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3 flex items-center gap-3">
-                <div className="w-12 h-12 rounded-xl bg-amber-200/70 flex items-center justify-center p-2 shrink-0">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 mb-3 sm:mb-4">
+              <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl min-h-[66px] sm:min-h-[76px] py-2.5 px-2 sm:p-3 flex items-center gap-2 sm:gap-3">
+                <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-amber-200/70 flex items-center justify-center p-1.5 sm:p-2 shrink-0">
                   <img src={totalFareIcon} alt="Total Ride Fare" className="w-full h-full object-contain" />
                 </div>
-                <div className="min-w-0">
-                  <p className="text-[12px] font-medium truncate">Total Ride Fare</p>
-                  <h4 className="text-base sm:text-lg font-bold text-slate-900 mt-0.5 whitespace-nowrap">
-                    ₹ 12,50,000
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] sm:text-[12px] font-medium text-slate-600 truncate">Total Ride Fare</p>
+                  <h4 className="text-xs sm:text-base md:text-lg font-bold text-slate-900 mt-0.5 truncate">
+                    ₹ {formatCurrency(financialOverview?.totalRideFare ?? data?.totalRideFare ?? 0)}
                   </h4>
                 </div>
               </div>
 
-              <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-3 flex items-center gap-3">
-                <div className="w-12 h-12 rounded-xl bg-emerald-200/70 flex items-center justify-center p-2 shrink-0">
+              <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-xl min-h-[66px] sm:min-h-[76px] py-2.5 px-2 sm:p-3 flex items-center gap-2 sm:gap-3">
+                <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-emerald-200/70 flex items-center justify-center p-1.5 sm:p-2 shrink-0">
                   <img src={platformCommissionIcon} alt="Platform Commission" className="w-full h-full object-contain" />
                 </div>
-                <div className="min-w-0">
-                  <p className="text-[12px] font-medium truncate">Platform Commission</p>
-                  <h4 className="text-base sm:text-lg font-bold text-slate-900 mt-0.5 whitespace-nowrap">
-                    ₹ 1,25,000
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] sm:text-[12px] font-medium text-slate-600 truncate">Platform Commission</p>
+                  <h4 className="text-xs sm:text-base md:text-lg font-bold text-slate-900 mt-0.5 truncate">
+                    ₹ {formatCurrency(financialOverview?.platformCommission ?? data?.platformCommission ?? 0)}
                   </h4>
                 </div>
               </div>
 
-              <div className="bg-sky-50/70 border border-sky-200/80 rounded-xl p-3 flex items-center gap-3">
-                <div className="w-12 h-12 rounded-xl bg-sky-200/70 flex items-center justify-center p-2 shrink-0">
+              <div className="bg-sky-50/70 border border-sky-200/80 rounded-xl min-h-[66px] sm:min-h-[76px] py-2.5 px-2 sm:p-3 flex items-center gap-2 sm:gap-3">
+                <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-sky-200/70 flex items-center justify-center p-1.5 sm:p-2 shrink-0">
                   <img src={onlineCollectionIcon} alt="Online Collection" className="w-full h-full object-contain" />
                 </div>
-                <div className="min-w-0">
-                  <p className="text-[12px] font-medium truncate">Online Collection</p>
-                  <h4 className="text-base sm:text-lg font-bold text-slate-900 mt-0.5 whitespace-nowrap">
-                    ₹ 9,50,000
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] sm:text-[12px] font-medium text-slate-600 truncate">Online Collection</p>
+                  <h4 className="text-xs sm:text-base md:text-lg font-bold text-slate-900 mt-0.5 truncate">
+                    ₹ {formatCurrency(financialOverview?.onlineCollection ?? data?.onlineCollection ?? 0)}
                   </h4>
                 </div>
               </div>
 
-              <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3 flex items-center gap-3">
-                <div className="w-12 h-12 rounded-xl bg-amber-200/70 flex items-center justify-center p-2 shrink-0">
+              <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl min-h-[66px] sm:min-h-[76px] py-2.5 px-2 sm:p-3 flex items-center gap-2 sm:gap-3">
+                <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-amber-200/70 flex items-center justify-center p-1.5 sm:p-2 shrink-0">
                   <img src={cashCollectionIcon} alt="Cash Collection" className="w-full h-full object-contain" />
                 </div>
-                <div className="min-w-0">
-                  <p className="text-[12px] font-medium truncate">Cash Collection</p>
-                  <h4 className="text-base sm:text-lg font-bold text-slate-900 mt-0.5 whitespace-nowrap">
-                    ₹ 3,00,000
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] sm:text-[12px] font-medium text-slate-600 truncate">Cash Collection</p>
+                  <h4 className="text-xs sm:text-base md:text-lg font-bold text-slate-900 mt-0.5 truncate">
+                    ₹ {formatCurrency(financialOverview?.cashCollection ?? data?.cashCollection ?? 0)}
                   </h4>
                 </div>
               </div>
@@ -281,9 +595,11 @@ export default function Dashboard() {
                 <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0">
                   <img src={cashCommissionDueIcon} alt="Cash Commission Due" className="w-full h-full object-contain" />
                 </div>
-                <span>Cash Commission Due</span>
+                <span className="font-semibold text-slate-700">Cash Commission Due</span>
               </div>
-              <span className="font-bold text-red-600">₹ 25,000</span>
+              <span className="font-bold text-red-600">
+                ₹ {formatCurrency(financialOverview?.cashCommissionDue ?? data?.cashCommissionDue ?? 0)}
+              </span>
             </div>
 
             <div className="flex items-center justify-between">
@@ -291,9 +607,11 @@ export default function Dashboard() {
                 <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0">
                   <img src={withdrawalRequestsIcon} alt="Withdrawal Requests" className="w-full h-full object-contain" />
                 </div>
-                <span>Withdrawal Requests</span>
+                <span className="font-semibold text-slate-700">Withdrawal Requests</span>
               </div>
-              <span className="font-bold text-slate-900">12 Requests</span>
+              <span className="font-bold text-slate-900">
+                {financialOverview?.withdrawalRequestsCount || `${formatNumber(financialOverview?.withdrawalRequests ?? data?.withdrawalRequests ?? 0)} Requests`}
+              </span>
             </div>
 
             <div className="flex items-center justify-between">
@@ -301,9 +619,11 @@ export default function Dashboard() {
                 <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0">
                   <img src={pendingSettlementsIcon} alt="Pending Settlements" className="w-full h-full object-contain" />
                 </div>
-                <span>Pending Settlements</span>
+                <span className="font-semibold text-slate-700">Pending Settlements</span>
               </div>
-              <span className="font-bold text-slate-900">₹ 18,000</span>
+              <span className="font-bold text-slate-900">
+                ₹ {formatCurrency(financialOverview?.pendingSettlements ?? data?.pendingSettlements ?? 0)}
+              </span>
             </div>
           </div>
         </div>
@@ -316,7 +636,7 @@ export default function Dashboard() {
                 <img
                   src={rideAnalyticsHeaderIcon}
                   alt="Ride Analytics"
-                  className="w-full h-full object-contain filter-amber"
+                  className="w-full h-full object-contain"
                   style={{
                     filter: 'invert(75%) sepia(85%) saturate(1200%) hue-rotate(2deg) brightness(102%) contrast(101%)'
                   }}
@@ -328,15 +648,59 @@ export default function Dashboard() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
+              {/* Left inside Analytics: SVG Chart */}
               <div className="md:col-span-7 flex flex-col justify-between">
-                <div className="flex justify-end mb-1">
-                  <div className="flex items-center gap-1.5 border border-slate-200 bg-white px-2.5 py-0.5 rounded-lg text-xs font-bold text-slate-800 shadow-2xs cursor-pointer hover:bg-slate-50 transition-colors">
-                    <span>{analyticsType}</span>
-                    <ChevronDown className="w-3.5 h-3.5 text-slate-700 stroke-[2.5]" />
-                  </div>
-                </div>
+                <div
+                  className="relative h-44 w-full"
+                  onMouseLeave={() => setHoveredPoint(null)}
+                >
+                  {/* Floating Tooltip Card (Stacked: Day -> Date -> Rides, Floating Above) */}
+                  {hoveredPoint && (
+                    <div
+                      className={`absolute z-30 pointer-events-none bg-white border border-slate-200/90 rounded-xl shadow-md w-[74px] py-2.5 px-1.5 text-center transition-all duration-75 select-none ${
+                        hoveredPoint.x < 70
+                          ? '-translate-x-[15%]'
+                          : hoveredPoint.x > 250
+                          ? '-translate-x-[85%]'
+                          : '-translate-x-1/2'
+                      } ${
+                        hoveredPoint.y < 50
+                          ? 'top-full mt-2.5'
+                          : 'bottom-full mb-2.5'
+                      }`}
+                      style={{
+                        left: `${(hoveredPoint.x / 320) * 100}%`,
+                        top: hoveredPoint.y < 50
+                          ? `${(hoveredPoint.y / 160) * 100}%`
+                          : undefined,
+                        bottom: hoveredPoint.y >= 50
+                          ? `${100 - (hoveredPoint.y / 160) * 100}%`
+                          : undefined,
+                      }}
+                    >
+                      {/* Top: Day */}
+                      <div className="text-[11px] font-bold text-slate-800 leading-tight">
+                        {hoveredPoint.day}
+                      </div>
 
-                <div className="relative h-44 w-full">
+                      {/* Middle: Date */}
+                      {hoveredPoint.date && (
+                        <div className="text-[9.5px] font-medium text-slate-500 leading-tight mt-1 truncate">
+                          {formatDateTooltip(hoveredPoint.date)}
+                        </div>
+                      )}
+
+                      {/* Bottom: Rides */}
+                      <div className="text-slate-900 text-xs font-black flex items-center justify-center gap-1 mt-1.5 whitespace-nowrap leading-tight">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#fed011] shrink-0" />
+                        <span>
+                          {formatNumber(hoveredPoint.val)}{' '}
+                          {hoveredPoint.val === 1 ? 'Ride' : 'Rides'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
                   <svg className="w-full h-full" viewBox="0 0 320 160">
                     <defs>
                       <linearGradient id="rideChartGradient" x1="0" y1="0" x2="0" y2="1">
@@ -345,64 +709,127 @@ export default function Dashboard() {
                       </linearGradient>
                     </defs>
 
-                    <line x1="30" y1="20" x2="310" y2="20" stroke="#f1f5f9" strokeWidth="1" />
-                    <line x1="30" y1="46" x2="310" y2="46" stroke="#f1f5f9" strokeWidth="1" />
-                    <line x1="30" y1="72" x2="310" y2="72" stroke="#f1f5f9" strokeWidth="1" />
-                    <line x1="30" y1="98" x2="310" y2="98" stroke="#f1f5f9" strokeWidth="1" />
-                    <line x1="30" y1="124" x2="310" y2="124" stroke="#f1f5f9" strokeWidth="1" />
-                    <line x1="30" y1="150" x2="310" y2="150" stroke="#cbd5e1" strokeWidth="1.5" />
+                    {/* Horizontal Grid lines (50-step intervals up to 250) */}
+                    <line x1="30" y1="25" x2="310" y2="25" stroke="#f1f5f9" strokeWidth="1" />
+                    <line x1="30" y1="49" x2="310" y2="49" stroke="#f1f5f9" strokeWidth="1" />
+                    <line x1="30" y1="73" x2="310" y2="73" stroke="#f1f5f9" strokeWidth="1" />
+                    <line x1="30" y1="97" x2="310" y2="97" stroke="#f1f5f9" strokeWidth="1" />
+                    <line x1="30" y1="121" x2="310" y2="121" stroke="#f1f5f9" strokeWidth="1" />
+                    <line x1="30" y1="145" x2="310" y2="145" stroke="#cbd5e1" strokeWidth="1.5" />
 
-                    <line x1="30" y1="20" x2="30" y2="150" stroke="#cbd5e1" strokeWidth="1.5" />
+                    {/* Vertical Axis line */}
+                    <line x1="30" y1="20" x2="30" y2="145" stroke="#cbd5e1" strokeWidth="1.5" />
 
-                    <text x="22" y="24" fontSize="10" fontWeight="600" fill="#64748b" textAnchor="end">250</text>
-                    <text x="22" y="50" fontSize="10" fontWeight="600" fill="#64748b" textAnchor="end">200</text>
-                    <text x="22" y="76" fontSize="10" fontWeight="600" fill="#64748b" textAnchor="end">150</text>
-                    <text x="22" y="102" fontSize="10" fontWeight="600" fill="#64748b" textAnchor="end">100</text>
-                    <text x="22" y="128" fontSize="10" fontWeight="600" fill="#64748b" textAnchor="end">50</text>
-                    <text x="22" y="154" fontSize="10" fontWeight="600" fill="#64748b" textAnchor="end">0</text>
+                    {/* Y-axis labels: 250, 200, 150, 100, 50, 0 */}
+                    <text x="24" y="28" fontSize="9" fontWeight="700" fill="#64748b" textAnchor="end">
+                      250
+                    </text>
+                    <text x="24" y="52" fontSize="9" fontWeight="700" fill="#64748b" textAnchor="end">
+                      200
+                    </text>
+                    <text x="24" y="76" fontSize="9" fontWeight="700" fill="#64748b" textAnchor="end">
+                      150
+                    </text>
+                    <text x="24" y="100" fontSize="9" fontWeight="700" fill="#64748b" textAnchor="end">
+                      100
+                    </text>
+                    <text x="24" y="124" fontSize="9" fontWeight="700" fill="#64748b" textAnchor="end">
+                      50
+                    </text>
+                    <text x="24" y="148" fontSize="9" fontWeight="700" fill="#64748b" textAnchor="end">
+                      0
+                    </text>
 
-                    <path
-                      d="M 38,126 C 60,112 70,103 84,103 C 100,103 115,118 130,118 C 145,118 160,82 176,82 C 195,82 208,106 222,106 C 242,106 255,78 268,60 C 285,42 298,34 306,30 L 306,150 L 38,150 Z"
-                      fill="url(#rideChartGradient)"
-                    />
+                    {/* Dynamic Area Fill & Stroke Path */}
+                    {areaD && <path d={areaD} fill="url(#rideChartGradient)" />}
+                    {pathD && (
+                      <path
+                        d={pathD}
+                        fill="none"
+                        stroke="#f59e0b"
+                        strokeWidth="2.8"
+                        strokeLinecap="round"
+                      />
+                    )}
 
-                    <path
-                      d="M 38,126 C 60,112 70,103 84,103 C 100,103 115,118 130,118 C 145,118 160,82 176,82 C 195,82 208,106 222,106 C 242,106 255,78 268,60 C 285,42 298,34 306,30"
-                      fill="none"
-                      stroke="#f59e0b"
-                      strokeWidth="2.8"
-                      strokeLinecap="round"
-                    />
+                    {/* Vertical hover indicator line */}
+                    {hoveredPoint && (
+                      <line
+                        x1={hoveredPoint.x}
+                        y1="25"
+                        x2={hoveredPoint.x}
+                        y2="145"
+                        stroke="#f59e0b"
+                        strokeWidth="1.2"
+                        strokeDasharray="3 3"
+                        pointerEvents="none"
+                      />
+                    )}
 
-                    <circle cx="38" cy="126" r="3.5" fill="#ffffff" stroke="#f59e0b" strokeWidth="2.5" />
-                    <circle cx="84" cy="103" r="3.5" fill="#ffffff" stroke="#f59e0b" strokeWidth="2.5" />
-                    <circle cx="130" cy="118" r="3.5" fill="#ffffff" stroke="#f59e0b" strokeWidth="2.5" />
-                    <circle cx="176" cy="82" r="3.5" fill="#ffffff" stroke="#f59e0b" strokeWidth="2.5" />
-                    <circle cx="222" cy="106" r="3.5" fill="#ffffff" stroke="#f59e0b" strokeWidth="2.5" />
-                    <circle cx="268" cy="60" r="3.5" fill="#ffffff" stroke="#f59e0b" strokeWidth="2.5" />
-                    <circle cx="306" cy="30" r="3.5" fill="#ffffff" stroke="#f59e0b" strokeWidth="2.5" />
+                    {/* Dynamic Data Points (Activates strictly when cursor is on the point) */}
+                    {points.map((p, idx) => {
+                      const isHovered = hoveredPoint?.x === p.x;
+                      return (
+                        <g
+                          key={idx}
+                          className="cursor-pointer"
+                          onMouseEnter={() => setHoveredPoint(p)}
+                          onMouseLeave={() => setHoveredPoint(null)}
+                        >
+                          {/* Hit area directly on the point */}
+                          <circle
+                            cx={p.x}
+                            cy={p.y}
+                            r="9"
+                            fill="transparent"
+                          />
+                          {/* Visible point circle */}
+                          <circle
+                            cx={p.x}
+                            cy={p.y}
+                            r={isHovered ? '4.5' : '3.5'}
+                            fill="#ffffff"
+                            stroke="#f59e0b"
+                            strokeWidth={isHovered ? '2.8' : '2.5'}
+                            className="transition-all duration-150"
+                          />
+                        </g>
+                      );
+                    })}
                   </svg>
                 </div>
 
-                <div className="flex justify-between pl-8 pr-1 text-[11px] text-slate-700 font-bold mt-1.5">
-                  <span>Mon</span>
-                  <span>Tue</span>
-                  <span>Wed</span>
-                  <span>Thu</span>
-                  <span>Fri</span>
-                  <span>Sat</span>
-                  <span>Sun</span>
+                {/* X-axis Day labels dynamically rendered */}
+                <div className="flex justify-between pl-8 pr-2 text-[11px] text-slate-700 font-bold mt-1.5">
+                  {chartData.length > 0 ? (
+                    chartData.map((d, i) => <span key={i}>{d.day}</span>)
+                  ) : (
+                    <>
+                      <span>Mon</span>
+                      <span>Tue</span>
+                      <span>Wed</span>
+                      <span>Thu</span>
+                      <span>Fri</span>
+                      <span>Sat</span>
+                      <span>Sun</span>
+                    </>
+                  )}
                 </div>
               </div>
 
+              {/* Right inside Analytics: Summary Specs */}
               <div className="md:col-span-5 border border-slate-200/90 rounded-2xl p-2.5 bg-white space-y-1.5">
                 <div className="flex items-center gap-2.5 py-0.5">
                   <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0">
                     <img src={publishedRidesIcon} alt="Total Published Rides" className="w-full h-full object-contain" />
                   </div>
                   <div className="min-w-0">
-                    <h5 className="font-black text-slate-900 text-sm leading-tight tracking-tight">1,025</h5>
-                    <p className="text-[10.5px] font-semibold text-slate-500 leading-none mt-0.5">Total Published Rides</p>
+                    <h5 className="font-black text-slate-900 text-sm leading-tight tracking-tight">
+                      {formatNumber(rideAnalytics?.summary?.totalPublishedRides ?? 0)}
+                    </h5>
+                    <p className="text-[10.5px] font-semibold text-slate-500 leading-none mt-0.5">
+                      Total Published Rides
+                    </p>
                   </div>
                 </div>
 
@@ -413,8 +840,12 @@ export default function Dashboard() {
                     <img src={upcomingRidesIcon} alt="Upcoming Rides" className="w-full h-full object-contain" />
                   </div>
                   <div className="min-w-0">
-                    <h5 className="font-black text-slate-900 text-sm leading-tight tracking-tight">320</h5>
-                    <p className="text-[10.5px] font-semibold text-slate-500 leading-none mt-0.5">Upcoming Rides</p>
+                    <h5 className="font-black text-slate-900 text-sm leading-tight tracking-tight">
+                      {formatNumber(rideAnalytics?.summary?.upcomingRides ?? 0)}
+                    </h5>
+                    <p className="text-[10.5px] font-semibold text-slate-500 leading-none mt-0.5">
+                      Upcoming Rides
+                    </p>
                   </div>
                 </div>
 
@@ -425,8 +856,12 @@ export default function Dashboard() {
                     <img src={activeRidesIcon} alt="Active Rides" className="w-full h-full object-contain" />
                   </div>
                   <div className="min-w-0">
-                    <h5 className="font-black text-slate-900 text-sm leading-tight tracking-tight">185</h5>
-                    <p className="text-[10.5px] font-semibold text-slate-500 leading-none mt-0.5">Active Rides</p>
+                    <h5 className="font-black text-slate-900 text-sm leading-tight tracking-tight">
+                      {formatNumber(rideAnalytics?.summary?.activeRides ?? 0)}
+                    </h5>
+                    <p className="text-[10.5px] font-semibold text-slate-500 leading-none mt-0.5">
+                      Active Rides
+                    </p>
                   </div>
                 </div>
 
@@ -437,8 +872,12 @@ export default function Dashboard() {
                     <img src={completedRidesIcon} alt="Completed Rides" className="w-full h-full object-contain" />
                   </div>
                   <div className="min-w-0">
-                    <h5 className="font-black text-slate-900 text-sm leading-tight tracking-tight">790</h5>
-                    <p className="text-[10.5px] font-semibold text-slate-500 leading-none mt-0.5">Completed Rides</p>
+                    <h5 className="font-black text-slate-900 text-sm leading-tight tracking-tight">
+                      {formatNumber(rideAnalytics?.summary?.completedRides ?? 0)}
+                    </h5>
+                    <p className="text-[10.5px] font-semibold text-slate-500 leading-none mt-0.5">
+                      Completed Rides
+                    </p>
                   </div>
                 </div>
 
@@ -449,8 +888,12 @@ export default function Dashboard() {
                     <X className="w-3.5 h-3.5 stroke-[2.8]" />
                   </div>
                   <div className="min-w-0">
-                    <h5 className="font-black text-slate-900 text-sm leading-tight tracking-tight">50</h5>
-                    <p className="text-[10.5px] font-semibold text-slate-500 leading-none mt-0.5">Cancelled Rides</p>
+                    <h5 className="font-black text-slate-900 text-sm leading-tight tracking-tight">
+                      {formatNumber(rideAnalytics?.summary?.cancelledRides ?? 0)}
+                    </h5>
+                    <p className="text-[10.5px] font-semibold text-slate-500 leading-none mt-0.5">
+                      Cancelled Rides
+                    </p>
                   </div>
                 </div>
               </div>
@@ -461,7 +904,6 @@ export default function Dashboard() {
 
       {/* Row 3: Booking Overview & Pending Approvals */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
-        
         {/* Left: Booking Overview (7 cols) */}
         <div className="lg:col-span-7 bg-white rounded-2xl p-3 border border-slate-200/80 shadow-xs flex flex-col justify-between">
           <div>
@@ -472,45 +914,58 @@ export default function Dashboard() {
               <h3 className="text-lg font-bold text-slate-900">Booking Overview</h3>
             </div>
 
-            {/* Changed from single flex row to flex-col on mobile & row on desktop to avoid text overlapping */}
+            {/* Total Bookings & Status Metrics */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-2 text-center pb-2">
               <div className="w-full sm:w-auto bg-[#fffbeb] border border-amber-200/90 rounded-2xl py-2 px-3 sm:px-4 shadow-2xs shrink-0">
-                <h4 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">520</h4>
+                <h4 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
+                  {formatNumber(bookingOverview?.totalBookings ?? data?.totalBookings ?? 0)}
+                </h4>
                 <p className="text-[11px] font-bold text-slate-700 mt-0.5 whitespace-nowrap">Total Bookings</p>
               </div>
 
               {/* Grid for mobile stats, Flex for desktop stats */}
               <div className="grid grid-cols-3 sm:flex sm:flex-1 w-full sm:w-auto gap-y-3 sm:gap-y-0">
                 <div className="py-1 px-0.5 sm:flex-1">
-                  <h4 className="text-base sm:text-lg font-black text-[#f59e0b] leading-tight">48</h4>
+                  <h4 className="text-base sm:text-lg font-black text-[#f59e0b] leading-tight">
+                    {formatNumber(bookingOverview?.pending ?? 0)}
+                  </h4>
                   <p className="text-[11px] font-bold text-slate-700 mt-0.5">Pending</p>
                 </div>
 
                 <div className="py-1 px-0.5 sm:flex-1">
-                  <h4 className="text-base sm:text-lg font-black text-[#16a34a] leading-tight">410</h4>
+                  <h4 className="text-base sm:text-lg font-black text-[#16a34a] leading-tight">
+                    {formatNumber(bookingOverview?.accepted ?? 0)}
+                  </h4>
                   <p className="text-[11px] font-bold text-slate-700 mt-0.5">Accepted</p>
                 </div>
 
                 <div className="py-1 px-0.5 sm:flex-1">
-                  <h4 className="text-base sm:text-lg font-black text-[#dc2626] leading-tight">28</h4>
+                  <h4 className="text-base sm:text-lg font-black text-[#dc2626] leading-tight">
+                    {formatNumber(bookingOverview?.rejected ?? 0)}
+                  </h4>
                   <p className="text-[11px] font-bold text-slate-700 mt-0.5">Rejected</p>
                 </div>
 
                 <div className="w-[1px] h-7 bg-slate-200 shrink-0 self-center hidden sm:block" />
 
                 <div className="py-1 px-0.5 sm:flex-1">
-                  <h4 className="text-base sm:text-lg font-black text-[#16a34a] leading-tight">385</h4>
+                  <h4 className="text-base sm:text-lg font-black text-[#16a34a] leading-tight">
+                    {formatNumber(bookingOverview?.confirmed ?? 0)}
+                  </h4>
                   <p className="text-[11px] font-bold text-slate-700 mt-0.5">Confirmed</p>
                 </div>
 
                 <div className="py-1 px-0.5 sm:flex-1">
-                  <h4 className="text-base sm:text-lg font-black text-[#dc2626] leading-tight">50</h4>
+                  <h4 className="text-base sm:text-lg font-black text-[#dc2626] leading-tight">
+                    {formatNumber(bookingOverview?.cancelled ?? 0)}
+                  </h4>
                   <p className="text-[11px] font-bold text-slate-700 mt-0.5">Cancelled</p>
                 </div>
               </div>
             </div>
           </div>
 
+          {/* Online vs Cash Bookings Bars */}
           <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div className="border border-emerald-400/80 bg-[#f0fdf4]/60 rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between">
               <div className="flex items-center gap-2.5 mb-2">
@@ -520,12 +975,20 @@ export default function Dashboard() {
                 <div className="min-w-0">
                   <p className="text-[11px] font-bold text-slate-700 leading-none">Online Bookings</p>
                   <p className="text-xs sm:text-sm font-black text-slate-900 mt-1">
-                    ₹ 35,00,000 <span className="text-[11px] font-bold">(77.8%)</span>
+                    ₹ {formatCurrency(bookingOverview?.onlineBookings?.amount ?? 0)}{' '}
+                    <span className="text-[11px] font-bold text-slate-600">
+                      ({bookingOverview?.onlineBookings?.percentage ?? 0}%)
+                    </span>
                   </p>
                 </div>
               </div>
               <div className="w-full bg-slate-200/60 h-2.5 rounded-full overflow-hidden">
-                <div className="bg-[#16a34a] h-full rounded-full" style={{ width: '77.8%' }} />
+                <div
+                  className="bg-[#16a34a] h-full rounded-full transition-all duration-500"
+                  style={{
+                    width: `${Math.min(100, Math.max(0, bookingOverview?.onlineBookings?.percentage ?? 0))}%`,
+                  }}
+                />
               </div>
             </div>
 
@@ -537,12 +1000,20 @@ export default function Dashboard() {
                 <div className="min-w-0">
                   <p className="text-[11px] font-bold text-slate-700 leading-none">Cash Bookings</p>
                   <p className="text-xs sm:text-sm font-black text-slate-900 mt-1">
-                    ₹ 10,00,000 <span className="text-[11px] font-bold">(22.2%)</span>
+                    ₹ {formatCurrency(bookingOverview?.cashBookings?.amount ?? 0)}{' '}
+                    <span className="text-[11px] font-bold text-slate-600">
+                      ({bookingOverview?.cashBookings?.percentage ?? 0}%)
+                    </span>
                   </p>
                 </div>
               </div>
               <div className="w-full bg-slate-200/60 h-2.5 rounded-full overflow-hidden">
-                <div className="bg-[#fed011] h-full rounded-full" style={{ width: '22.2%' }} />
+                <div
+                  className="bg-[#fed011] h-full rounded-full transition-all duration-500"
+                  style={{
+                    width: `${Math.min(100, Math.max(0, bookingOverview?.cashBookings?.percentage ?? 0))}%`,
+                  }}
+                />
               </div>
             </div>
           </div>
@@ -565,7 +1036,7 @@ export default function Dashboard() {
             </div>
 
             <div className="space-y-1 divide-y divide-slate-100">
-              <div className="flex items-center justify-between py-2 px-1 hover:bg-slate-50/60 rounded-lg transition-colors cursor-pointer">
+              <div className="flex items-center justify-between py-2 px-1 rounded-lg">
                 <div className="flex items-center gap-2.5 flex-1 min-w-0 pr-2">
                   <div className="w-6 h-6 flex items-center justify-center shrink-0">
                     <img src={driverKycApprovalIcon} alt="Driver KYC" className="w-full h-full object-contain" />
@@ -576,13 +1047,12 @@ export default function Dashboard() {
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="text-[11px] sm:text-xs font-bold bg-[#fef9c3] text-black px-2.5 py-1 rounded-full whitespace-nowrap">
-                    18 Pending
+                    {formatNumber(pendingApprovals?.driverKycVerification ?? 0)} Pending
                   </span>
-                  <ChevronRight className="w-4 h-4 text-black stroke-[2.2]" />
                 </div>
               </div>
 
-              <div className="flex items-center justify-between py-2 px-1 hover:bg-slate-50/60 rounded-lg transition-colors cursor-pointer">
+              <div className="flex items-center justify-between py-2 px-1 rounded-lg">
                 <div className="flex items-center gap-2.5 flex-1 min-w-0 pr-2">
                   <div className="w-6 h-6 flex items-center justify-center shrink-0">
                     <img src={vehicleDocsApprovalIcon} alt="Vehicle Documents" className="w-full h-full object-contain" />
@@ -593,13 +1063,12 @@ export default function Dashboard() {
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="text-[11px] sm:text-xs font-bold bg-[#fef9c3] text-black px-2.5 py-1 rounded-full whitespace-nowrap">
-                    12 Pending
+                    {formatNumber(pendingApprovals?.vehicleDocuments ?? 0)} Pending
                   </span>
-                  <ChevronRight className="w-4 h-4 text-black stroke-[2.2]" />
                 </div>
               </div>
 
-              <div className="flex items-center justify-between py-2 px-1 hover:bg-slate-50/60 rounded-lg transition-colors cursor-pointer">
+              <div className="flex items-center justify-between py-2 px-1 rounded-lg">
                 <div className="flex items-center gap-2.5 flex-1 min-w-0 pr-2">
                   <div className="w-6 h-6 flex items-center justify-center shrink-0">
                     <img src={withdrawalApprovalIcon} alt="Withdrawal Requests" className="w-full h-full object-contain" />
@@ -610,13 +1079,12 @@ export default function Dashboard() {
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="text-[11px] sm:text-xs font-bold bg-[#fef9c3] text-black px-2.5 py-1 rounded-full whitespace-nowrap">
-                    8 Pending
+                    {formatNumber(pendingApprovals?.withdrawalRequests ?? 0)} Pending
                   </span>
-                  <ChevronRight className="w-4 h-4 text-black stroke-[2.2]" />
                 </div>
               </div>
 
-              <div className="flex items-center justify-between py-2 px-1 hover:bg-slate-50/60 rounded-lg transition-colors cursor-pointer">
+              <div className="flex items-center justify-between py-2 px-1 rounded-lg">
                 <div className="flex items-center gap-2.5 flex-1 min-w-0 pr-2">
                   <div className="w-6 h-6 flex items-center justify-center shrink-0">
                     <img src={cashCommissionApprovalIcon} alt="Cash Commission Verification" className="w-full h-full object-contain" />
@@ -627,9 +1095,8 @@ export default function Dashboard() {
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="text-[11px] sm:text-xs font-bold bg-[#fef9c3] text-black px-2.5 py-1 rounded-full whitespace-nowrap">
-                    15 Pending
+                    {formatNumber(pendingApprovals?.cashCommissionVerification ?? 0)} Pending
                   </span>
-                  <ChevronRight className="w-4 h-4 text-black stroke-[2.2]" />
                 </div>
               </div>
             </div>

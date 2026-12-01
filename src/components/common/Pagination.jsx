@@ -17,6 +17,7 @@ export default function Pagination({
   onPageChange,
   onItemsPerPageChange,
   pageSizeOptions = [5, 10, 25, 50],
+  maxVisiblePages = null,
   className = ''
 }) {
   const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
@@ -59,8 +60,22 @@ export default function Pagination({
     );
   };
 
-  // 1. MOBILE PAGINATION LOGIC (Shows max 3 items in group)
+  // 1. MOBILE PAGINATION LOGIC (Shows max 3 items in group, or 2 when maxVisiblePages === 2)
+  const getTwoPageWindow = () => {
+    if (totalPages <= 1) return [1];
+    const startPage = Math.min(currentPage, totalPages - 1);
+    return [startPage, startPage + 1];
+  };
+
   const renderMobilePaginationItems = () => {
+    if (maxVisiblePages === 2) {
+      return (
+        <div className="flex sm:hidden items-center shrink-0 h-8 bg-slate-50/80 border border-slate-200 rounded-lg p-0.5 gap-0.5 shadow-2xs">
+          {getTwoPageWindow().map((p) => renderPageBtn(p, true))}
+        </div>
+      );
+    }
+
     if (totalPages <= 5) {
       return (
         <div className="flex sm:hidden items-center shrink-0 h-8 bg-slate-50/80 border border-slate-200 rounded-lg p-0.5 gap-0.5 shadow-2xs">
@@ -106,8 +121,16 @@ export default function Pagination({
     );
   };
 
-  // 2. DESKTOP PAGINATION LOGIC (Shows max 5 items in group)
+  // 2. DESKTOP PAGINATION LOGIC (Shows max 5 items in group, or 2 when maxVisiblePages === 2)
   const renderDesktopPaginationItems = () => {
+    if (maxVisiblePages === 2) {
+      return (
+        <div className="hidden sm:flex items-center shrink-0 h-[34px] bg-slate-50/80 border border-slate-200 rounded-lg p-0.5 gap-0.5 shadow-2xs">
+          {getTwoPageWindow().map((p) => renderPageBtn(p, true))}
+        </div>
+      );
+    }
+
     if (totalPages <= 7) {
       return (
         <div className="hidden sm:flex items-center shrink-0 h-[34px] bg-slate-50/80 border border-slate-200 rounded-lg p-0.5 gap-0.5 shadow-2xs">

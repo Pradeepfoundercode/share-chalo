@@ -89,11 +89,7 @@ const XIcon = ({ className = 'w-4 h-4' }) => (
 export default function CommissionSettings() {
   const queryClient = useQueryClient();
 
-  const [rates, setRates] = useState({
-    1: 10,
-    2: 12,
-    3: 15,
-  });
+  const [rates, setRates] = useState({});
 
   // ========================================
   // GET COMMISSION SETTINGS API (React Query)
@@ -122,17 +118,7 @@ export default function CommissionSettings() {
     }
   }, [apiData]);
 
-  // Fallback vehicle types if API returns empty
-  const defaultVehicleTypes = [
-    { vehicleTypeId: 1, vehicleTypeName: 'Private', commissionRate: 10, isActive: true },
-    { vehicleTypeId: 2, vehicleTypeName: 'Commercial', commissionRate: 12, isActive: true },
-    { vehicleTypeId: 3, vehicleTypeName: 'Bus', commissionRate: 15, isActive: true },
-  ];
-
-  const vehicleTypes =
-    apiData?.vehicleTypes && apiData.vehicleTypes.length > 0
-      ? apiData.vehicleTypes
-      : defaultVehicleTypes;
+  const vehicleTypes = apiData?.vehicleTypes || [];
 
   const exampleFare =
     apiData?.calculationPreview?.[0]?.totalRideFare || 5000;
@@ -276,58 +262,61 @@ export default function CommissionSettings() {
                 <h3 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight">
                   Vehicle-wise Commission
                 </h3>
-                <p className="text-xs sm:text-sm font-semibold text-slate-500 mt-0.5 leading-snug">
-                  Set different commission rates for private and commercial vehicles.
-                </p>
               </div>
             </div>
 
             {/* Dynamic Vehicle Rate Cards */}
             <div className="space-y-3 sm:space-y-3.5">
-              {vehicleTypes.map((v) => {
-                const meta = getVehicleMeta(v);
-                const currentRate =
-                  rates[v.vehicleTypeId] !== undefined
-                    ? rates[v.vehicleTypeId]
-                    : v.commissionRate;
+              {vehicleTypes.length === 0 ? (
+                <div className="py-8 text-center text-slate-400 font-semibold text-sm bg-slate-50 rounded-2xl border border-slate-100">
+                  No vehicle types found.
+                </div>
+              ) : (
+                vehicleTypes.map((v) => {
+                  const meta = getVehicleMeta(v);
+                  const currentRate =
+                    rates[v.vehicleTypeId] !== undefined
+                      ? rates[v.vehicleTypeId]
+                      : v.commissionRate;
 
-                return (
-                  <div
-                    key={v.vehicleTypeId}
-                    className="bg-[#fffdf0] border border-amber-200/80 rounded-xl sm:rounded-2xl px-3 py-3 sm:px-4 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-3.5 shadow-2xs hover:border-amber-300 transition-colors"
-                  >
-                    <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-                      <div className="w-16 h-10 sm:w-24 sm:h-14 flex items-center justify-center shrink-0">
-                        <img
-                          src={meta.image}
-                          alt={v.vehicleTypeName}
-                          className="max-h-full max-w-full object-contain scale-110 drop-shadow-2xs"
+                  return (
+                    <div
+                      key={v.vehicleTypeId}
+                      className="bg-[#fffdf0] border border-amber-200/80 rounded-xl sm:rounded-2xl px-3 py-3 sm:px-4 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-3.5 shadow-2xs hover:border-amber-300 transition-colors"
+                    >
+                      <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+                        <div className="w-16 h-10 sm:w-24 sm:h-14 flex items-center justify-center shrink-0">
+                          <img
+                            src={meta.image}
+                            alt={v.vehicleTypeName}
+                            className="max-h-full max-w-full object-contain scale-110 drop-shadow-2xs"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="text-sm sm:text-base font-bold text-slate-900 leading-tight truncate">
+                            {v.vehicleTypeName}
+                          </h4>
+                        </div>
+                      </div>
+
+                      {/* Number Input Box */}
+                      <div className="flex items-center bg-white border border-slate-200 rounded-lg sm:rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-1.5 shadow-2xs shrink-0 focus-within:border-amber-400 focus-within:ring-2 focus-within:ring-amber-200/50">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          value={currentRate}
+                          onChange={(e) => handleRateChange(v.vehicleTypeId, e.target.value)}
+                          className="w-7 sm:w-10 text-center font-bold text-slate-900 text-base sm:text-lg focus:outline-none bg-transparent"
                         />
-                      </div>
-                      <div className="min-w-0">
-                        <h4 className="text-sm sm:text-base font-bold text-slate-900 leading-tight truncate">
-                          {v.vehicleTypeName}
-                        </h4>
+                        <span className="text-base sm:text-lg font-bold text-slate-600 ml-0.5 select-none">
+                          %
+                        </span>
                       </div>
                     </div>
-
-                    {/* Number Input Box */}
-                    <div className="flex items-center bg-white border border-slate-200 rounded-lg sm:rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-1.5 shadow-2xs shrink-0 focus-within:border-amber-400 focus-within:ring-2 focus-within:ring-amber-200/50">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        value={currentRate}
-                        onChange={(e) => handleRateChange(v.vehicleTypeId, e.target.value)}
-                        className="w-7 sm:w-10 text-center font-bold text-slate-900 text-base sm:text-lg focus:outline-none bg-transparent"
-                      />
-                      <span className="text-base sm:text-lg font-bold text-slate-600 ml-0.5 select-none">
-                        %
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
         </div>
@@ -344,9 +333,6 @@ export default function CommissionSettings() {
                 <h3 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight">
                   Commission Calculation Preview
                 </h3>
-                <p className="text-xs sm:text-sm font-semibold text-slate-500 mt-0.5">
-                  Example: Total ride fare ₹{Number(exampleFare).toLocaleString('en-IN')}
-                </p>
               </div>
             </div>
 
@@ -361,34 +347,42 @@ export default function CommissionSettings() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-bold text-slate-900">
-                  {vehicleTypes.map((v) => {
-                    const meta = getVehicleMeta(v);
-                    const IconComponent = meta.IconComponent;
-                    const currentRate =
-                      rates[v.vehicleTypeId] !== undefined && rates[v.vehicleTypeId] !== ''
-                        ? Number(rates[v.vehicleTypeId])
-                        : v.commissionRate;
-                    const calculatedAmount = Math.round((exampleFare * currentRate) / 100);
+                  {vehicleTypes.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="py-8 text-center text-slate-400 font-semibold text-sm">
+                        No vehicle types found.
+                      </td>
+                    </tr>
+                  ) : (
+                    vehicleTypes.map((v) => {
+                      const meta = getVehicleMeta(v);
+                      const IconComponent = meta.IconComponent;
+                      const currentRate =
+                        rates[v.vehicleTypeId] !== undefined && rates[v.vehicleTypeId] !== ''
+                          ? Number(rates[v.vehicleTypeId])
+                          : v.commissionRate;
+                      const calculatedAmount = Math.round((exampleFare * currentRate) / 100);
 
-                    return (
-                      <tr key={v.vehicleTypeId} className="hover:bg-amber-50/20 transition-colors">
-                        <td className="py-2.5 px-3 sm:py-3 sm:px-4">
-                          <div className="flex items-center gap-2 sm:gap-2.5">
-                            <IconComponent className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-slate-700 shrink-0" />
-                            <span className="font-bold text-xs sm:text-sm">{v.vehicleTypeName}</span>
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-2 sm:py-3 sm:px-4 text-center">
-                          <span className="inline-block px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-xs sm:text-[13px] font-bold bg-[#fef9c3] text-slate-900 border border-amber-200/80 shadow-2xs">
-                            {currentRate}%
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 sm:py-3 sm:px-4 text-right font-bold text-sm sm:text-base text-slate-900">
-                          ₹{Number(calculatedAmount).toLocaleString('en-IN')}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                      return (
+                        <tr key={v.vehicleTypeId} className="hover:bg-amber-50/20 transition-colors">
+                          <td className="py-2.5 px-3 sm:py-3 sm:px-4">
+                            <div className="flex items-center gap-2 sm:gap-2.5">
+                              <IconComponent className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-slate-700 shrink-0" />
+                              <span className="font-bold text-xs sm:text-sm">{v.vehicleTypeName}</span>
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-2 sm:py-3 sm:px-4 text-center">
+                            <span className="inline-block px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-xs sm:text-[13px] font-bold bg-[#fef9c3] text-slate-900 border border-amber-200/80 shadow-2xs">
+                              {currentRate}%
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 sm:py-3 sm:px-4 text-right font-bold text-sm sm:text-base text-slate-900">
+                            ₹{Number(calculatedAmount).toLocaleString('en-IN')}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>

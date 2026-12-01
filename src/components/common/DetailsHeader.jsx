@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ArrowLeft, Bell, User, ChevronDown, LogOut, Settings } from 'lucide-react';
+import { ArrowLeft, User, ChevronDown, LogOut, Settings } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { toast } from 'sonner';
+import notificationBellIcon from '../../assets/Vector (16).svg';
 
 /**
  * DetailsHeader - Reusable Top Header Bar for all detail views
@@ -106,11 +107,15 @@ export default function DetailsHeader({
 
         {/* Notification Bell */}
         <button
-          className="relative p-2 rounded-xl bg-white border border-slate-200/80 hover:bg-slate-50 transition-colors cursor-pointer shadow-2xs"
+          onClick={() => navigate('/notifications')}
+          className="relative p-2 rounded-xl bg-white border border-slate-200/80 hover:bg-slate-50 transition-colors cursor-pointer shadow-2xs flex items-center justify-center"
           title="Notifications"
         >
-          <Bell className="w-4.5 h-4.5 text-black stroke-[2.2]" />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 border border-white" />
+          <img
+            src={notificationBellIcon}
+            alt="Notifications"
+            className="w-4 h-5 object-contain"
+          />
         </button>
 
         {/* Profile Dropdown */}

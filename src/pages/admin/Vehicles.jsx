@@ -30,10 +30,8 @@ export default function Vehicles() {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [usageTypeFilter, setUsageTypeFilter] = useState('Usage Type');
-  const [statusFilter, setStatusFilter] = useState('Status');
 
   const [usageTypeOpen, setUsageTypeOpen] = useState(false);
-  const [statusOpen, setStatusOpen] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [entriesPerPage, setEntriesPerPage] = useState(20);
@@ -75,8 +73,8 @@ export default function Vehicles() {
         item.vehicleTypeName ||
         item.vehicleType ||
         item.type ||
-        'Car';
-      if (typeof vehicleType === 'string') {
+        '-';
+      if (typeof vehicleType === 'string' && vehicleType !== '-') {
         const lower = vehicleType.toLowerCase();
         if (lower.includes('bus')) vehicleType = 'Bus';
         else if (lower.includes('car')) vehicleType = 'Car';
@@ -86,29 +84,28 @@ export default function Vehicles() {
       let usageType =
         item.usageType ||
         item.usage ||
+        item.vehicleCategory ||
         item.category ||
-        (item.isCommercial ? 'Commercial' : 'Private');
-      if (typeof usageType === 'string') {
+        (item.isCommercial !== undefined ? (item.isCommercial ? 'Commercial' : 'Private') : '-');
+      if (typeof usageType === 'string' && usageType !== '-') {
         const lower = usageType.toLowerCase();
         if (lower.includes('com')) usageType = 'Commercial';
         else if (lower.includes('priv')) usageType = 'Private';
         else usageType = usageType.charAt(0).toUpperCase() + usageType.slice(1);
-      } else {
-        usageType = 'Commercial';
       }
 
       const driver = item.driver || item.driverDetails || item.assignedDriver;
       const driverName =
         (typeof driver === 'object' ? driver?.name || driver?.fullName : driver) ||
         item.driverName ||
-        'Unassigned';
+        '-';
       const driverAvatar =
         (typeof driver === 'object'
           ? driver?.profileImage || driver?.avatar || driver?.profilePhoto || driver?.image
           : null) ||
         item.driverAvatar ||
         item.profileImage ||
-        'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150';
+        '';
       const isTopDriver = Boolean(
         item.isTopDriver || (typeof driver === 'object' && driver?.isTopDriver)
       );
@@ -116,17 +113,21 @@ export default function Vehicles() {
       const seats =
         item.seats ??
         item.seatingCapacity ??
+        item.seatCapacity ??
         item.totalSeats ??
         item.capacity ??
-        (vehicleType === 'Bus' ? 30 : 4);
+        '-';
 
-      let status = item.status || 'Active';
-      if (typeof status === 'string') {
+      let status = item.status;
+      if (status && typeof status === 'string') {
         const lower = status.toLowerCase();
         if (lower === 'active' || lower === 'approved') status = 'Active';
         else if (lower === 'blocked' || lower === 'rejected') status = 'Blocked';
-        else if (lower === 'inactive' || lower === 'pending') status = 'Inactive';
+        else if (lower === 'inactive') status = 'Inactive';
+        else if (lower === 'pending') status = 'Pending';
         else status = status.charAt(0).toUpperCase() + status.slice(1);
+      } else {
+        status = '-';
       }
 
       const defaultImg = vehicleType === 'Bus' ? busThumb : carThumb;
@@ -159,14 +160,12 @@ export default function Vehicles() {
   const [appliedFilters, setAppliedFilters] = useState({
     search: '',
     usageType: 'Usage Type',
-    status: 'Status',
   });
 
   const handleApplyFilters = () => {
     setAppliedFilters({
       search: searchTerm,
       usageType: usageTypeFilter,
-      status: statusFilter,
     });
     setCurrentPage(1);
   };
@@ -175,11 +174,9 @@ export default function Vehicles() {
   const handleReset = () => {
     setSearchTerm('');
     setUsageTypeFilter('Usage Type');
-    setStatusFilter('Status');
     setAppliedFilters({
       search: '',
       usageType: 'Usage Type',
-      status: 'Status',
     });
     setCurrentPage(1);
   };
@@ -197,11 +194,7 @@ export default function Vehicles() {
           appliedFilters.usageType === 'Usage Type' ||
           v.usageType?.toLowerCase() === appliedFilters.usageType.toLowerCase();
 
-        const matchesStatus =
-          appliedFilters.status === 'Status' ||
-          v.status?.toLowerCase() === appliedFilters.status.toLowerCase();
-
-        return matchesSearch && matchesUsageType && matchesStatus;
+        return matchesSearch && matchesUsageType;
       })
       .sort((a, b) => {
         const idA = Number(a.vehicleId ?? a.id ?? 0);
@@ -318,7 +311,6 @@ export default function Vehicles() {
               type="button"
               onClick={() => {
                 setUsageTypeOpen(!usageTypeOpen);
-                setStatusOpen(false);
               }}
               className="w-full flex items-center justify-between px-3.5 py-2 text-sm font-semibold rounded-xl border border-gray-200 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer shadow-2xs transition-colors"
             >
@@ -355,54 +347,8 @@ export default function Vehicles() {
             )}
           </div>
 
-          {/* Status Filter */}
-          <div className="relative w-full sm:w-40">
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Status
-            </label>
-            <button
-              type="button"
-              onClick={() => {
-                setStatusOpen(!statusOpen);
-                setUsageTypeOpen(false);
-              }}
-              className="w-full flex items-center justify-between px-3.5 py-2 text-sm font-semibold rounded-xl border border-gray-200 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer shadow-2xs transition-colors"
-            >
-              <span className="truncate">{statusFilter}</span>
-              <ChevronDown
-                className={`w-4 h-4 text-slate-400 transition-transform ${
-                  statusOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-            {statusOpen && (
-              <div className="absolute left-0 right-0 sm:right-auto mt-1.5 sm:w-44 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-40 space-y-0.5 animate-in fade-in zoom-in-95">
-                {['Status', 'Active', 'Blocked', 'Inactive'].map((status) => {
-                  const isSelected = statusFilter === status;
-                  return (
-                    <button
-                      key={status}
-                      type="button"
-                      onClick={() => {
-                        setStatusFilter(status);
-                        setStatusOpen(false);
-                      }}
-                      className={`w-full text-left px-3 py-2 rounded-xl text-[13px] font-semibold transition-all cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#fed011] text-black shadow-2xs'
-                          : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
-                      }`}
-                    >
-                      {status}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
           {/* Reset Action Button */}
-          {(searchTerm || usageTypeFilter !== 'Usage Type' || statusFilter !== 'Status') && (
+          {(searchTerm || usageTypeFilter !== 'Usage Type') && (
             <button
               type="button"
               onClick={handleReset}
@@ -439,14 +385,13 @@ export default function Vehicles() {
                 <th className="py-2.5 px-3.5 whitespace-nowrap">Usage Type</th>
                 <th className="py-2.5 px-3.5 whitespace-nowrap">Driver Name</th>
                 <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Seats</th>
-                <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Status</th>
                 <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-semibold text-slate-800">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center">
+                  <td colSpan={6} className="py-12 text-center">
                     <div className="flex items-center justify-center gap-2 text-slate-500 font-semibold text-sm">
                       <Loader2 className="w-5 h-5 animate-spin text-amber-500" />
                       Loading vehicles...
@@ -455,7 +400,7 @@ export default function Vehicles() {
                 </tr>
               ) : filteredVehicles.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400 font-bold text-sm sm:text-base">
+                  <td colSpan={6} className="py-8 text-center text-slate-400 font-bold text-sm sm:text-base">
                     No vehicles found matching your criteria.
                   </td>
                 </tr>
@@ -485,10 +430,12 @@ export default function Vehicles() {
                           <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-100">
                             Commercial
                           </span>
-                        ) : (
+                        ) : vehicle.usageType === 'Private' ? (
                           <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-bold text-slate-700 bg-slate-100/80 border border-slate-200/80">
                             Private
                           </span>
+                        ) : (
+                          <span className="text-slate-500 font-bold text-sm">-</span>
                         )}
                       </td>
 
@@ -496,9 +443,9 @@ export default function Vehicles() {
                       <td className="py-2 px-3.5">
                         <div className="flex items-center gap-2.5">
                           <img
-                            src={vehicle.driverAvatar}
-                            alt={vehicle.driverName}
-                            className="w-8.5 h-8.5 rounded-full object-cover border border-amber-300 ring-1 ring-amber-100 shrink-0"
+                            src={vehicle.driverAvatar || ''}
+                            alt={vehicle.driverName || 'Driver'}
+                            className="w-11 h-11 rounded-full object-cover border border-amber-300 ring-1 ring-amber-100/60 shrink-0 bg-slate-50"
                           />
                           <span className="font-bold text-slate-900 text-sm sm:text-base">
                             {vehicle.driverName}
@@ -514,24 +461,7 @@ export default function Vehicles() {
                         {vehicle.seats}
                       </td>
 
-                      {/* 8. Status Badge */}
-                      <td className="py-2 px-3.5 text-center">
-                        {vehicle.status === 'Active' ? (
-                          <span className="inline-block px-3 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600 border border-emerald-100/80">
-                            Active
-                          </span>
-                        ) : vehicle.status === 'Blocked' ? (
-                          <span className="inline-block px-3 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-600 border border-rose-100/80">
-                            Blocked
-                          </span>
-                        ) : (
-                          <span className="inline-block px-3 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-600 border border-purple-100/80">
-                            Inactive
-                          </span>
-                        )}
-                      </td>
-
-                      {/* 9. Action Button */}
+                      {/* 8. Action Button */}
                       <td className="py-2 px-3.5 text-center">
                         <button
                           onClick={(e) => {

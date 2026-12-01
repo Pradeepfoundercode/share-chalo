@@ -28,10 +28,10 @@ import driversIcon from '../../assets/common/Group (1).svg';
 import Pagination from '../../components/common/Pagination';
 import StatsCards from '../../components/common/StatsCards';
 import { getDriversApi } from '../../services/driver.services';
+import { getVehicleTypesApi } from '../../services/vehicleMaster.services';
 
 export default function Drivers() {
   const navigate = useNavigate();
-  const [selectedTab, setSelectedTab] = useState('All Drivers');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All Status');
   const [vehicleFilter, setVehicleFilter] = useState('All Vehicles');
@@ -69,14 +69,14 @@ export default function Drivers() {
   const [tempStart, setTempStart] = useState('');
   const [tempEnd, setTempEnd] = useState('');
 
-  // Scroll to top on page or tab change
+  // Scroll to top on page change
   useEffect(() => {
     const mainEl = document.querySelector('main');
     if (mainEl) {
       mainEl.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     }
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  }, [currentPage, selectedTab]);
+  }, [currentPage]);
 
   // ========================================
   // GET DRIVERS API (Page & Limit only)
@@ -95,6 +95,23 @@ export default function Drivers() {
       }),
   });
 
+  // ========================================
+  // GET VEHICLE TYPES API (FOR DROPDOWN)
+  // ========================================
+  const { data: vehicleTypesResponse } = useQuery({
+    queryKey: ['vehicle-types', 1, 100],
+    queryFn: () =>
+      getVehicleTypesApi({
+        page: 1,
+        limit: 100,
+      }),
+  });
+
+  const vehicleTypeOptions = useMemo(() => {
+    const apiTypes = (vehicleTypesResponse?.data || []).map((vt) => vt.name);
+    return ['All Vehicles', ...apiTypes];
+  }, [vehicleTypesResponse]);
+
   const apiData = driversResponse?.data;
   const stats = apiData?.stats;
   const drivers = apiData?.drivers || [];
@@ -103,17 +120,19 @@ export default function Drivers() {
   // Client-side filtering (applied ONLY on Apply click)
   const filteredDrivers = useMemo(() => {
     return drivers.filter((driver) => {
-      // Tab filter
       const kycStatus = (driver.status || driver.kycStatus || '').toLowerCase();
-      if (selectedTab === 'Pending' && kycStatus !== 'pending') return false;
-      if (selectedTab === 'Approved' && kycStatus !== 'approved') return false;
-      if (selectedTab === 'Rejected' && kycStatus !== 'rejected') return false;
 
       // Status dropdown filter (applied)
       if (appliedFilters.status !== 'All Status' && kycStatus !== appliedFilters.status.toLowerCase()) return false;
 
-      // Vehicle dropdown filter (applied)
-      if (appliedFilters.vehicle !== 'All Vehicles' && driver.vehicleType !== appliedFilters.vehicle) return false;
+      // Vehicle dropdown filter (applied - smart case-insensitive & includes match)
+      if (appliedFilters.vehicle !== 'All Vehicles') {
+        const selected = appliedFilters.vehicle.toLowerCase().trim();
+        const dType = (driver.vehicleType || '').toLowerCase().trim();
+        if (dType !== selected && !dType.includes(selected) && !selected.includes(dType)) {
+          return false;
+        }
+      }
 
       // Search term (applied)
       if (appliedFilters.search.trim() !== '') {
@@ -149,7 +168,7 @@ export default function Drivers() {
       const idB = Number(b.driverId ?? b.id ?? 0);
       return idA - idB;
     });
-  }, [drivers, selectedTab, appliedFilters]);
+  }, [drivers, appliedFilters]);
 
   // Driver Statistics Cards (Only 4 Cards as requested)
   const driverStats = [
@@ -190,15 +209,11 @@ export default function Drivers() {
     },
   ];
 
-  // Tab Definitions (Without count numbers)
-  const tabs = ['All Drivers', 'Pending', 'Approved', 'Rejected'];
-
   // Reset Filters
   const handleReset = () => {
     setSearchTerm('');
     setStatusFilter('All Status');
     setVehicleFilter('All Vehicles');
-    setSelectedTab('All Drivers');
     setStartDate('');
     setEndDate('');
     setDatePickerOpen(false);
@@ -298,32 +313,7 @@ export default function Drivers() {
       <StatsCards items={driverStats} />
 
       {/* =========================================================
-          2. FILTER STATUS TABS ROW (Names only, no numbers)
-          ========================================================= */}
-      <div className="flex items-center gap-2.5 overflow-x-auto scrollbar-none py-1">
-        {tabs.map((tab) => {
-          const isActive = selectedTab === tab;
-          return (
-            <button
-              key={tab}
-              onClick={() => {
-                setSelectedTab(tab);
-                setCurrentPage(1);
-              }}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
-                isActive
-                  ? 'bg-[#fed011] text-black shadow-xs font-black'
-                  : 'bg-gray-100/90 text-slate-700 hover:bg-gray-200/90'
-              }`}
-            >
-              {tab}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* =========================================================
-          3. SEARCH & CONTROLS FILTER BAR
+          2. SEARCH & CONTROLS FILTER BAR
           ========================================================= */}
       <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-gray-100 shadow-2xs flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-2.5">
         {/* Search by Name, Mobile, Driver ID */}
@@ -419,13 +409,8 @@ export default function Drivers() {
 
             {/* Custom Dropdown Menu */}
             {vehicleDropdownOpen && (
-              <div className="absolute left-0 max-sm:right-0 mt-1.5 sm:w-48 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-40 space-y-0.5 animate-in fade-in zoom-in-95">
-                {[
-                  'All Vehicles',
-                  'Private Car',
-                  'Commercial Car',
-                  'Commercial Bus',
-                ].map((type) => {
+              <div className="absolute left-0 max-sm:right-0 mt-1.5 sm:w-48 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-40 space-y-0.5 animate-in fade-in zoom-in-95 max-h-56 overflow-y-auto scrollbar-thin">
+                {vehicleTypeOptions.map((type) => {
                   const isSelected = vehicleFilter === type;
                   return (
                     <button
@@ -437,7 +422,7 @@ export default function Drivers() {
                       }}
                       className={`w-full text-left px-3 py-2 rounded-xl text-xs sm:text-[13px] font-semibold transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-[#fed011] text-black shadow-2xs'
+                          ? 'bg-[#fed011] text-black shadow-2xs font-bold'
                           : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
                       }`}
                     >
@@ -709,10 +694,7 @@ export default function Drivers() {
               ) : (
                 filteredDrivers.map((driver) => {
                   const id = driver.driverId ?? driver.id;
-                  const hasValidImage =
-                    driver.imageUrl &&
-                    !driver.imageUrl.includes('cdn/profile.jpg') &&
-                    (driver.imageUrl.startsWith('http://') || driver.imageUrl.startsWith('https://'));
+                  const driverImg = driver.imageUrl || driver.profileImage || driver.avatar || '';
 
                   return (
                     <tr
@@ -723,22 +705,11 @@ export default function Drivers() {
                       {/* Driver Avatar & Name */}
                       <td className="py-2.5 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl border border-amber-400 bg-amber-50/60 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-                            {hasValidImage ? (
-                              <img
-                                src={driver.imageUrl}
-                                alt={driver.name}
-                                className="w-full h-full rounded-full object-cover"
-                                onError={(e) => {
-                                  e.currentTarget.style.display = 'none';
-                                }}
-                              />
-                            ) : (
-                              <span className="text-amber-800 font-bold text-sm uppercase">
-                                {driver.name ? driver.name.charAt(0) : 'D'}
-                              </span>
-                            )}
-                          </div>
+                          <img
+                            src={driverImg}
+                            alt={driver.name || 'Driver'}
+                            className="w-11 h-11 rounded-full object-cover border border-amber-400 ring-1 ring-amber-100 shrink-0 bg-slate-50"
+                          />
                           <span className="font-bold text-slate-900 whitespace-nowrap text-sm capitalize">
                             {driver.name}
                           </span>

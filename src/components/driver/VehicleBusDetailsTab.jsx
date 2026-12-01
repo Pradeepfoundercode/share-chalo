@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import { Eye, X } from 'lucide-react';
 
-import coachBusCutout from '../../assets/common/Share_Chalo_Modern_Coach_Bus.png';
-import carCutout from '../../assets/common/White Compact Hatchback Car Cutout.png';
 import vehiclePhotoIcon from '../../assets/drivers/vehicle-photo-tag.svg';
 import vehicleYellowIcon from '../../assets/common/car-yellow.svg';
 import busConfigIcon from '../../assets/drivers/bus-config.svg';
@@ -14,17 +12,6 @@ export default function VehicleBusDetailsTab({ driver }) {
 
   // State for preview photo modal
   const [previewPhoto, setPreviewPhoto] = useState(null);
-
-  // Bus configuration states matching screenshot
-  const [busType, setBusType] = useState(driver.seatingType || driver.busType || 'Seater');
-  const [acType, setAcType] = useState(driver.acType || 'AC');
-  const [seatArrangement, setSeatArrangement] = useState(driver.seatArrangement || '2 × 2');
-
-  React.useEffect(() => {
-    if (driver.seatingType || driver.busType) setBusType(driver.seatingType || driver.busType);
-    if (driver.acType) setAcType(driver.acType);
-    if (driver.seatArrangement) setSeatArrangement(driver.seatArrangement);
-  }, [driver]);
 
   const vehiclePhotoList = React.useMemo(() => {
     const raw = driver.photos;
@@ -73,71 +60,56 @@ export default function VehicleBusDetailsTab({ driver }) {
               </h3>
             </div>
 
-            {/* Content: Bus/Car Image + Specs Table */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center pt-3">
-              {/* Image Cutout / Real Vehicle Front Photo */}
-              <div
-                className="sm:col-span-5 flex justify-center p-0 cursor-pointer"
-                onClick={() => {
-                  const frontImg = driver.frontPhoto || driver.photos?.front || driver.vehicleImg || (isBus ? coachBusCutout : carCutout);
-                  if (frontImg) {
-                    setPreviewPhoto({ img: frontImg, label: `${driver.brand || ''} ${driver.model || ''} Front View`.trim() });
-                  }
-                }}
-              >
-                <img
-                  src={driver.frontPhoto || driver.photos?.front || driver.vehicleImg || (isBus ? coachBusCutout : carCutout)}
-                  alt={driver.model}
-                  className="w-full max-h-[140px] rounded-xl object-contain drop-shadow-sm select-none hover:scale-105 transition-transform"
-                  onError={(e) => {
-                    e.currentTarget.src = isBus ? coachBusCutout : carCutout;
-                  }}
-                />
+            {/* Specs Table (No image, API data only) */}
+            <div className="space-y-2 pt-3 text-xs sm:text-[13px]">
+              <div className="grid grid-cols-12 gap-1.5">
+                <span className="col-span-5 text-slate-700 font-bold">Vehicle Type</span>
+                <span className="col-span-1 text-slate-400">:</span>
+                <span className="col-span-6 text-black font-bold">{driver.vehicleType || '-'}</span>
               </div>
 
-              {/* Specs Table */}
-              <div className="sm:col-span-7 space-y-1.5 text-xs sm:text-[13px] pl-2">
-                <div className="grid grid-cols-12 gap-1">
-                  <span className="col-span-5 text-slate-700 font-bold">Vehicle Type</span>
-                  <span className="col-span-1 text-slate-400">:</span>
-                  <span className="col-span-6 text-black font-bold">{driver.vehicleType}</span>
-                </div>
+              <div className="grid grid-cols-12 gap-1.5">
+                <span className="col-span-5 text-slate-700 font-bold">Registration No.</span>
+                <span className="col-span-1 text-slate-400">:</span>
+                <span className="col-span-6 text-black font-bold">{driver.regNo || driver.plate || '-'}</span>
+              </div>
 
-                <div className="grid grid-cols-12 gap-1">
-                  <span className="col-span-5 text-slate-700 font-bold">Registration No.</span>
-                  <span className="col-span-1 text-slate-400">:</span>
-                  <span className="col-span-6 text-black font-bold">{driver.regNo || driver.plate}</span>
-                </div>
+              <div className="grid grid-cols-12 gap-1.5">
+                <span className="col-span-5 text-slate-700 font-bold">Brand</span>
+                <span className="col-span-1 text-slate-400">:</span>
+                <span className="col-span-6 text-black font-bold">{driver.brand || '-'}</span>
+              </div>
 
-                <div className="grid grid-cols-12 gap-1">
-                  <span className="col-span-5 text-slate-700 font-bold">Brand</span>
-                  <span className="col-span-1 text-slate-400">:</span>
-                  <span className="col-span-6 text-black font-bold">{driver.brand || (isBus ? 'Tata' : 'Maruti Suzuki')}</span>
-                </div>
+              <div className="grid grid-cols-12 gap-1.5">
+                <span className="col-span-5 text-slate-700 font-bold">Model</span>
+                <span className="col-span-1 text-slate-400">:</span>
+                <span className="col-span-6 text-black font-bold">{driver.model || '-'}</span>
+              </div>
 
-                <div className="grid grid-cols-12 gap-1">
-                  <span className="col-span-5 text-slate-700 font-bold">Model</span>
+              {isBus && (
+                <div className="grid grid-cols-12 gap-1.5">
+                  <span className="col-span-5 text-slate-700 font-bold">Bus Type</span>
                   <span className="col-span-1 text-slate-400">:</span>
-                  <span className="col-span-6 text-black font-bold">{driver.model || (isBus ? 'Starbus Ultra' : 'Swift Dzire')}</span>
+                  <span className="col-span-6 text-black font-bold">{driver.busType || '-'}</span>
                 </div>
+              )}
 
-                <div className="grid grid-cols-12 gap-1">
-                  <span className="col-span-5 text-slate-700 font-bold">Color</span>
-                  <span className="col-span-1 text-slate-400">:</span>
-                  <span className="col-span-6 text-black font-bold">{driver.color || (isBus ? 'White & Yellow' : 'White')}</span>
-                </div>
+              <div className="grid grid-cols-12 gap-1.5">
+                <span className="col-span-5 text-slate-700 font-bold">Capacity</span>
+                <span className="col-span-1 text-slate-400">:</span>
+                <span className="col-span-6 text-black font-bold">{driver.capacity ?? '-'}</span>
+              </div>
 
-                <div className="grid grid-cols-12 gap-1">
-                  <span className="col-span-5 text-slate-700 font-bold">Fuel Type</span>
-                  <span className="col-span-1 text-slate-400">:</span>
-                  <span className="col-span-6 text-black font-bold">{driver.fuelType || (isBus ? 'Diesel' : 'Petrol / CNG')}</span>
-                </div>
+              <div className="grid grid-cols-12 gap-1.5">
+                <span className="col-span-5 text-slate-700 font-bold">Color</span>
+                <span className="col-span-1 text-slate-400">:</span>
+                <span className="col-span-6 text-black font-bold">{driver.color || '-'}</span>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Right: Bus Configuration (lg:col-span-5) */}
+        {/* Right: Bus Configuration (lg:col-span-5, non-clickable API data) */}
         <div className="lg:col-span-5 bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
           <div>
             {/* Header */}
@@ -150,72 +122,22 @@ export default function VehicleBusDetailsTab({ driver }) {
               </h3>
             </div>
 
-            {/* Options list */}
-            <div className="space-y-3.5 pt-3 text-xs sm:text-[13px]">
-              {/* Bus Type: Seater | Sleeper | Semi-Sleeper */}
-              <div className="flex items-center justify-between">
-                <span className="text-slate-700 font-bold">Bus Type</span>
-                <div className="flex items-center gap-1.5">
-                  {['Seater', 'Sleeper', 'Semi-Sleeper'].map((type) => (
-                    <button
-                      key={type}
-                      onClick={() => setBusType(type)}
-                      className={`px-3 py-1 rounded-lg font-bold text-xs cursor-pointer transition-all ${busType === type
-                        ? 'bg-[#fed011] text-black shadow-2xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
-                    >
-                      {type}
-                    </button>
-                  ))}
+            <div className="space-y-2 pt-3 text-xs sm:text-[13px]">
+              {[
+                { label: 'Bus Type', value: driver.seatingType || '-' },
+                { label: 'AC Type', value: driver.acType || '-' },
+                { label: 'Seat Arrangement', value: driver.seatArrangement || '-' },
+                { label: 'Total Rows', value: driver.totalRows ?? '-' },
+                { label: 'Left Side Seats', value: driver.leftSideSeats ?? '-' },
+                { label: 'Right Side Seats', value: driver.rightSideSeats ?? '-' },
+                { label: 'Total Seats', value: driver.totalSeats ?? '-' },
+              ].map((item, idx) => (
+                <div key={idx} className="grid grid-cols-12 gap-1.5 items-center py-0.5">
+                  <span className="col-span-6 text-slate-700 font-bold">{item.label}</span>
+                  <span className="col-span-1 text-slate-400">:</span>
+                  <span className="col-span-5 text-black font-bold">{item.value}</span>
                 </div>
-              </div>
-
-              {/* AC Type: AC | Non-AC */}
-              <div className="flex items-center justify-between">
-                <span className="text-slate-700 font-bold">AC Type</span>
-                <div className="flex items-center gap-1.5">
-                  {['AC', 'Non-AC'].map((type) => (
-                    <button
-                      key={type}
-                      onClick={() => setAcType(type)}
-                      className={`px-4 py-1 rounded-lg font-bold text-xs cursor-pointer transition-all ${acType === type
-                        ? 'bg-[#fed011] text-black shadow-2xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
-                    >
-                      {type}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Seat Arrangement: 2 × 2 | 2 × 3 | 1 × 2 */}
-              <div className="flex items-center justify-between">
-                <span className="text-slate-700 font-bold">Seat Arrangement</span>
-                <div className="flex items-center gap-1.5">
-                  {['2 × 2', '2 × 3', '1 × 2'].map((arr) => (
-                    <button
-                      key={arr}
-                      onClick={() => setSeatArrangement(arr)}
-                      className={`px-3 py-1 rounded-lg font-bold text-xs cursor-pointer transition-all ${seatArrangement === arr
-                        ? 'bg-[#fed011] text-black shadow-2xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
-                    >
-                      {arr}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Total Seats */}
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                <span className="text-slate-700 font-bold">Total Seats</span>
-                <span className="px-4 py-0.5 bg-amber-100/70 text-black font-black rounded-lg text-xs sm:text-sm">
-                  {driver.totalSeats || (isBus ? 45 : 5)}
-                </span>
-              </div>
+              ))}
             </div>
           </div>
         </div>
@@ -236,24 +158,30 @@ export default function VehicleBusDetailsTab({ driver }) {
         </div>
 
         {/* Vehicle Photos Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5 pt-1">
-          {vehiclePhotoList.map((item, idx) => (
-            <div
-              key={idx}
-              onClick={() => setPreviewPhoto(item)}
-              className="group relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 aspect-4/3 flex items-center justify-center cursor-pointer hover:border-amber-400 hover:shadow-xs transition-all shadow-2xs"
-            >
-              <img
-                src={item.img}
-                alt={item.label}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-              />
-              <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-                <Eye className="w-5 h-5" />
+        {vehiclePhotoList.length === 0 ? (
+          <p className="py-6 text-center text-xs sm:text-sm font-semibold text-slate-400">
+            No photos available.
+          </p>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5 pt-1">
+            {vehiclePhotoList.map((item, idx) => (
+              <div
+                key={idx}
+                onClick={() => setPreviewPhoto(item)}
+                className="group relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 aspect-4/3 flex items-center justify-center cursor-pointer hover:border-amber-400 hover:shadow-xs transition-all shadow-2xs"
+              >
+                <img
+                  src={item.img}
+                  alt={item.label}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+                <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                  <Eye className="w-5 h-5" />
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Lightbox / Modal for Photo Viewing */}

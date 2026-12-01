@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import { passengersStats, passengersList } from '../../data/passengersData';
 import { getUsersApi } from '../../services/user.services';
 import Pagination from '../../components/common/Pagination';
@@ -265,6 +266,58 @@ export default function Passengers() {
     appliedFilters.startDate ||
     appliedFilters.endDate
   );
+
+  // Export filtered passengers as CSV
+  const handleExportPassengers = () => {
+    if (!filteredPassengers || filteredPassengers.length === 0) {
+      toast.error('No data available');
+      return;
+    }
+
+    const headers = [
+      '#',
+      'Passenger Name',
+      'Passenger ID',
+      'Mobile Number',
+      'Email',
+      'Registered On',
+      'Total Bookings',
+      'Completed Rides',
+      'Cancelled Rides',
+      'Account Status',
+    ];
+
+    const rows = filteredPassengers.map((p, index) => [
+      (currentPage - 1) * entriesPerPage + index + 1,
+      p.name ?? '-',
+      p.passengerId ?? '-',
+      p.mobile ?? '-',
+      p.email ?? '-',
+      p.registeredOnFormatted ?? '-',
+      p.totalBookings ?? 0,
+      p.completedRides ?? 0,
+      p.cancelledRides ?? 0,
+      p.accountStatus ?? '-',
+    ]);
+
+    const csvContent = [
+      headers.join(','),
+      ...rows.map((row) =>
+        row.map((val) => `"${String(val).replace(/"/g, '""')}"`).join(',')
+      ),
+    ].join('\n');
+
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateStr = new Date().toISOString().slice(0, 10);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `passengers_${dateStr}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="space-y-5 sm:space-y-6 select-none pb-10 sm:pb-12">
@@ -571,7 +624,8 @@ export default function Passengers() {
 
           {/* Export Button */}
           <button
-            onClick={() => alert('Exporting Passengers data...')}
+            type="button"
+            onClick={handleExportPassengers}
             className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 text-sm font-bold text-black bg-[#fed011] hover:bg-amber-400 rounded-xl shadow-xs transition-all cursor-pointer"
           >
             <Download className="w-4 h-4 stroke-[2.4]" />

@@ -1,22 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  BarChart2,
-  Layers,
-  Users,
   Calendar,
   Download,
   ChevronDown,
-  ArrowUp,
-  CreditCard,
-  Banknote,
-  Percent,
-  TrendingUp,
-  ArrowUpRight,
-  ShieldAlert,
-  CheckCircle2,
-  Clock,
-  XCircle,
   FileText
 } from 'lucide-react';
 import {
@@ -30,9 +17,6 @@ import {
 } from '../../data/analyticsData';
 
 import overviewBarIcon from '../../assets/common/Group (3).svg';
-import rideReportsCarIcon from '../../assets/common/private-car.svg';
-import financialReportsCoinsIcon from '../../assets/reports/fa-solid_coins.svg';
-import userReportsDriverIcon from '../../assets/common/assigned-driver.svg';
 import carGreenIcon from '../../assets/common/car-green.svg';
 import teamBlueIcon from '../../assets/reports/team-blue.svg';
 import assignedDriverIcon from '../../assets/common/assigned-driver.svg';
@@ -54,12 +38,9 @@ export default function ReportsAnalytics() {
   const [trendRange, setTrendRange] = useState('Daily');
   const [exportOpen, setExportOpen] = useState(false);
 
-  // Tabs across the top
+  // Tabs across the top (Overview only)
   const tabs = [
     { id: 'Overview', label: 'Overview', iconSrc: overviewBarIcon },
-    { id: 'Ride Reports', label: 'Ride Reports', iconSrc: rideReportsCarIcon },
-    { id: 'Financial Reports', label: 'Financial Reports', iconSrc: financialReportsCoinsIcon },
-    { id: 'User Reports', label: 'User Reports', iconSrc: userReportsDriverIcon }
   ];
 
   // Status badge helper for recent rides

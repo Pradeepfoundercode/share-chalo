@@ -16,10 +16,12 @@ import {
   ChevronRight,
   ArrowRight,
   MapPin,
-  Filter
+  Filter,
+  RotateCcw
 } from 'lucide-react';
 import { ridesStats, ridesList } from '../../data/ridesData';
 import { getTripsApi } from '../../services/trip.services';
+import { getVehicleTypesApi } from '../../services/vehicleMaster.services';
 import Pagination from '../../components/common/Pagination';
 import StatsCards from '../../components/common/StatsCards';
 
@@ -68,22 +70,21 @@ const formatStatusDisplay = (rawStatus) => {
 
 export default function Rides() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('All Rides');
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All Status');
   const [vehicleTypeFilter, setVehicleTypeFilter] = useState('All Vehicles');
-  const [usageTypeFilter, setUsageTypeFilter] = useState('All Types');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
+  const [statusOpen, setStatusOpen] = useState(false);
   const [vehicleTypeOpen, setVehicleTypeOpen] = useState(false);
-  const [usageTypeOpen, setUsageTypeOpen] = useState(false);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
 
   // Applied filters state (only applies when "Apply" button is clicked)
   const [appliedFilters, setAppliedFilters] = useState({
     search: '',
+    status: 'All Status',
     vehicleType: 'All Vehicles',
-    usageType: 'All Types',
     startDate: '',
     endDate: '',
   });
@@ -91,13 +92,32 @@ export default function Rides() {
   const handleApplyFilters = () => {
     setAppliedFilters({
       search: searchTerm,
+      status: statusFilter,
       vehicleType: vehicleTypeFilter,
-      usageType: usageTypeFilter,
       startDate: startDate,
       endDate: endDate,
     });
     setCurrentPage(1);
   };
+
+  // GET VEHICLE TYPES API (FOR DROPDOWN)
+  const { data: vehicleTypesResponse } = useQuery({
+    queryKey: ['vehicle-types', 1, 100],
+    queryFn: () =>
+      getVehicleTypesApi({
+        page: 1,
+        limit: 100,
+      }),
+  });
+
+  const vehicleTypeOptions = useMemo(() => {
+    const apiTypes = (vehicleTypesResponse?.data || []).map((vt) => vt.name);
+    const defaults = ['Private', 'Commercial', 'Bus'];
+    const merged = Array.from(new Set([...defaults, ...apiTypes]));
+    return ['All Vehicles', ...merged];
+  }, [vehicleTypesResponse]);
+
+  const statusOptions = ['All Status', 'Published', 'Completed', 'In Process'];
 
   // Calendar UI state for interactive date picker
   const [calendarViewDate, setCalendarViewDate] = useState(new Date(2026, 10, 1));
@@ -141,10 +161,10 @@ export default function Rides() {
         const isBus =
           (trip.vehicleCategory || trip.vehicleType || '').toLowerCase().includes('bus');
 
-        const usageType =
-          (trip.usageType || trip.vehicleType || '').toLowerCase() === 'private'
-            ? 'Private'
-            : 'Commercial';
+        const rawType = trip.vehicleType || trip.vehicleCategory || trip.usageType || '';
+        const usageType = rawType
+          ? rawType.charAt(0).toUpperCase() + rawType.slice(1)
+          : '-';
 
         const status = formatStatusDisplay(trip.status || trip.tripStatus);
 
@@ -166,15 +186,16 @@ export default function Rides() {
           time: dt.time,
           rawDateTime: trip.rideDateTime || trip.createdAt,
           vehicleNumber: trip.vehicleNumber || trip.vehicleRegistrationNumber || trip.regNo || '-',
-          vehicleType: isBus ? 'Bus' : 'Car',
+          vehicleType: usageType,
           vehicleImage: isBus ? busCutout : carCutout,
           driverName: trip.driverName || trip.driver?.name || 'Driver',
-          driverAvatar: trip.driverImageUrl || trip.driver?.avatar || amitAvatar,
+          driverAvatar: trip.driverImageUrl || trip.driver?.avatar || trip.driver?.profileImage || '',
           usageType: usageType,
           bookedSeats: trip.bookedSeats ?? trip.seatsBooked ?? 0,
           totalSeats: trip.totalSeats ?? trip.seatCapacity ?? (isBus ? 36 : 4),
           fare: fareVal,
           status: status,
+          rawStatus: trip.status || trip.tripStatus || '',
         };
       });
     }
@@ -246,31 +267,9 @@ export default function Rides() {
     },
   ];
 
-  // Status pills configuration (NO count numbers as requested)
-  const statusTabs = [
-    { id: 'All Rides', label: 'All Rides', icon: Calendar },
-    { id: 'Upcoming', label: 'Upcoming', icon: Calendar },
-    { id: 'Ongoing', label: 'Ongoing', icon: Play },
-    { id: 'Completed', label: 'Completed', icon: CheckCircle2 },
-    { id: 'Cancelled', label: 'Cancelled', icon: XCircle },
-  ];
-
   // Filtering (using appliedFilters)
   const filteredRides = useMemo(() => {
     return rides.filter((ride) => {
-      // Tab filter
-      if (activeTab !== 'All Rides') {
-        const activeLower = activeTab.toLowerCase();
-        const rideStatusLower = (ride.status || '').toLowerCase();
-        if (activeLower === 'ongoing') {
-          if (!rideStatusLower.includes('ongoing') && !rideStatusLower.includes('progress')) {
-            return false;
-          }
-        } else if (!rideStatusLower.includes(activeLower)) {
-          return false;
-        }
-      }
-
       // Search filter (applied)
       const term = appliedFilters.search.toLowerCase();
       const matchesSearch =
@@ -281,11 +280,38 @@ export default function Rides() {
         ride.from.toLowerCase().includes(term) ||
         ride.to.toLowerCase().includes(term);
 
-      // Dropdowns (applied)
-      const matchesVehicleType =
-        appliedFilters.vehicleType === 'All Vehicles' || ride.vehicleType === appliedFilters.vehicleType;
-      const matchesUsageType =
-        appliedFilters.usageType === 'All Types' || ride.usageType === appliedFilters.usageType;
+      // Status dropdown (applied)
+      let matchesStatus = true;
+      if (appliedFilters.status !== 'All Status') {
+        const filterLower = appliedFilters.status.toLowerCase();
+        const rideStatusLower = (ride.status || '').toLowerCase();
+        const rawStatusLower = (ride.rawStatus || '').toLowerCase();
+
+        if (filterLower.includes('process') || filterLower.includes('progress')) {
+          matchesStatus =
+            rideStatusLower.includes('process') ||
+            rideStatusLower.includes('progress') ||
+            rideStatusLower.includes('ongoing') ||
+            rawStatusLower.includes('process') ||
+            rawStatusLower.includes('progress') ||
+            rawStatusLower.includes('ongoing');
+        } else {
+          matchesStatus =
+            rideStatusLower === filterLower ||
+            rawStatusLower === filterLower ||
+            rideStatusLower.includes(filterLower) ||
+            rawStatusLower.includes(filterLower);
+        }
+      }
+
+      // Vehicle Type dropdown (applied)
+      let matchesVehicleType = true;
+      if (appliedFilters.vehicleType !== 'All Vehicles') {
+        const filterV = appliedFilters.vehicleType.toLowerCase();
+        const rideV = (ride.vehicleType || '').toLowerCase();
+        const rideU = (ride.usageType || '').toLowerCase();
+        matchesVehicleType = rideV === filterV || rideU === filterV || rideV.includes(filterV);
+      }
 
       // Date range filter (applied)
       let matchesDate = true;
@@ -305,23 +331,22 @@ export default function Rides() {
         }
       }
 
-      return matchesSearch && matchesVehicleType && matchesUsageType && matchesDate;
+      return matchesSearch && matchesStatus && matchesVehicleType && matchesDate;
     });
-  }, [rides, activeTab, appliedFilters]);
+  }, [rides, appliedFilters]);
 
   const handleReset = () => {
     setSearchTerm('');
+    setStatusFilter('All Status');
     setVehicleTypeFilter('All Vehicles');
-    setUsageTypeFilter('All Types');
     setStartDate('');
     setEndDate('');
     setTempStart('');
     setTempEnd('');
-    setActiveTab('All Rides');
     setAppliedFilters({
       search: '',
+      status: 'All Status',
       vehicleType: 'All Vehicles',
-      usageType: 'All Types',
       startDate: '',
       endDate: '',
     });
@@ -339,35 +364,7 @@ export default function Rides() {
       />
 
       {/* =========================================================
-          2. FILTER TABS (All Rides, Upcoming, Ongoing, Completed, Cancelled)
-          ========================================================= */}
-      <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5 py-1">
-        {statusTabs.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-
-          return (
-            <button
-              key={tab.id}
-              onClick={() => {
-                setActiveTab(tab.id);
-                setCurrentPage(1);
-              }}
-              className={`w-full flex items-center justify-center gap-2 py-2 px-3 sm:px-4 rounded-xl text-xs sm:text-[13.5px] font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs ${
-                isActive
-                  ? 'bg-[#fed011] text-black shadow-amber-300/40'
-                  : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/80'
-              }`}
-            >
-              <Icon className="w-4 h-4 stroke-[2.2] shrink-0" />
-              <span className="truncate">{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* =========================================================
-          3. SEARCH & DROPDOWN FILTERS BAR
+          2. SEARCH & DROPDOWN FILTERS BAR
           ========================================================= */}
       <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-gray-100 shadow-2xs flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-2.5">
         {/* Search by Ride ID, Driver, Vehicle Number or Route */}
@@ -385,19 +382,68 @@ export default function Rides() {
 
         {/* Dropdowns Group */}
         <div className="flex flex-wrap max-sm:flex-col items-end max-sm:items-stretch gap-2">
-          {/* Vehicle Type */}
+          {/* Status Filter */}
           <div className="flex-1 sm:flex-initial relative max-sm:w-full">
             <label className="block text-xs font-bold text-slate-700 mb-1 max-sm:mt-2">
+              Status
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setStatusOpen(!statusOpen);
+                setVehicleTypeOpen(false);
+                setDatePickerOpen(false);
+              }}
+              className="w-full sm:w-38 flex items-center justify-between px-3.5 py-2 text-sm font-semibold rounded-xl border border-gray-200 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer shadow-2xs transition-colors"
+            >
+              <span className="truncate">{statusFilter}</span>
+              <ChevronDown
+                className={`w-4 h-4 text-slate-400 transition-transform ${
+                  statusOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {/* Custom Dropdown Menu */}
+            {statusOpen && (
+              <div className="absolute left-0 max-sm:right-0 mt-1.5 sm:w-44 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-40 space-y-0.5 animate-in fade-in zoom-in-95">
+                {statusOptions.map((st) => {
+                  const isSelected = statusFilter === st;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter(st);
+                        setStatusOpen(false);
+                      }}
+                      className={`w-full text-left px-3 py-2 rounded-xl text-xs sm:text-[13px] font-semibold transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#fed011] text-black shadow-2xs font-bold'
+                          : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Vehicle Type Filter */}
+          <div className="flex-1 sm:flex-initial relative max-sm:w-full">
+            <label className="block text-xs font-bold text-slate-700 mb-1 max-sm:mt-1">
               Vehicle Type
             </label>
             <button
               type="button"
               onClick={() => {
                 setVehicleTypeOpen(!vehicleTypeOpen);
-                setUsageTypeOpen(false);
+                setStatusOpen(false);
                 setDatePickerOpen(false);
               }}
-              className="w-full sm:w-42 flex items-center justify-between px-3.5 py-2 text-sm font-semibold rounded-xl border border-gray-200 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer shadow-2xs transition-colors"
+              className="w-full sm:w-40 flex items-center justify-between px-3.5 py-2 text-sm font-semibold rounded-xl border border-gray-200 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer shadow-2xs transition-colors"
             >
               <span className="truncate">{vehicleTypeFilter}</span>
               <ChevronDown
@@ -410,7 +456,7 @@ export default function Rides() {
             {/* Custom Dropdown Menu */}
             {vehicleTypeOpen && (
               <div className="absolute left-0 max-sm:right-0 mt-1.5 sm:w-44 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-40 space-y-0.5 animate-in fade-in zoom-in-95">
-                {['All Vehicles', 'Car', 'Bus'].map((type) => {
+                {vehicleTypeOptions.map((type) => {
                   const isSelected = vehicleTypeFilter === type;
                   return (
                     <button
@@ -422,60 +468,11 @@ export default function Rides() {
                       }}
                       className={`w-full text-left px-3 py-2 rounded-xl text-xs sm:text-[13px] font-semibold transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-[#fed011] text-black shadow-2xs'
+                          ? 'bg-[#fed011] text-black shadow-2xs font-bold'
                           : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
                       }`}
                     >
                       {type}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Usage Type */}
-          <div className="flex-1 sm:flex-initial relative max-sm:w-full">
-            <label className="block text-xs font-bold text-slate-700 mb-1 max-sm:mt-1">
-              Usage Type
-            </label>
-            <button
-              type="button"
-              onClick={() => {
-                setUsageTypeOpen(!usageTypeOpen);
-                setVehicleTypeOpen(false);
-                setDatePickerOpen(false);
-              }}
-              className="w-full sm:w-42 flex items-center justify-between px-3.5 py-2 text-sm font-semibold rounded-xl border border-gray-200 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer shadow-2xs transition-colors"
-            >
-              <span className="truncate">{usageTypeFilter}</span>
-              <ChevronDown
-                className={`w-4 h-4 text-slate-400 transition-transform ${
-                  usageTypeOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-
-            {/* Custom Dropdown Menu */}
-            {usageTypeOpen && (
-              <div className="absolute left-0 max-sm:right-0 mt-1.5 sm:w-44 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-40 space-y-0.5 animate-in fade-in zoom-in-95">
-                {['All Types', 'Commercial', 'Private'].map((usage) => {
-                  const isSelected = usageTypeFilter === usage;
-                  return (
-                    <button
-                      key={usage}
-                      type="button"
-                      onClick={() => {
-                        setUsageTypeFilter(usage);
-                        setUsageTypeOpen(false);
-                      }}
-                      className={`w-full text-left px-3 py-2 rounded-xl text-xs sm:text-[13px] font-semibold transition-all cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#fed011] text-black shadow-2xs'
-                          : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
-                      }`}
-                    >
-                      {usage}
                     </button>
                   );
                 })}
@@ -501,7 +498,7 @@ export default function Rides() {
                 }
                 setDatePickerOpen(!datePickerOpen);
                 setVehicleTypeOpen(false);
-                setUsageTypeOpen(false);
+                setStatusOpen(false);
               }}
               className="w-full sm:w-54 flex items-center justify-between px-3.5 py-2 text-sm font-semibold rounded-xl border border-gray-200 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer shadow-2xs"
             >
@@ -683,6 +680,19 @@ export default function Rides() {
           </div>
 
 
+          {/* Reset Action Button */}
+          {(searchTerm || statusFilter !== 'All Status' || vehicleTypeFilter !== 'All Vehicles' || startDate || endDate) && (
+            <button
+              type="button"
+              onClick={handleReset}
+              className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer"
+              title="Reset all filters"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </button>
+          )}
+
           {/* Apply Button */}
           <button
             type="button"
@@ -774,13 +784,9 @@ export default function Rides() {
                       <td className="py-2 px-3 whitespace-nowrap">
                         <div className="flex items-center gap-2 whitespace-nowrap">
                           <img
-                            src={ride.driverAvatar}
+                            src={ride.driverAvatar || ''}
                             alt={ride.driverName}
-                            className="w-7 h-7 rounded-full object-cover border border-amber-300 ring-1 ring-amber-100 shrink-0"
-                            onError={(e) => {
-                              e.currentTarget.onerror = null;
-                              e.currentTarget.src = amitAvatar;
-                            }}
+                            className="w-8 h-8 rounded-full object-cover border border-amber-300 ring-1 ring-amber-100 shrink-0 bg-slate-50"
                           />
                           <span className="font-bold text-slate-900 text-xs">
                             {ride.driverName}
@@ -788,17 +794,11 @@ export default function Rides() {
                         </div>
                       </td>
 
-                      {/* 7. Type Badge */}
+                      {/* 7. Vehicle Type */}
                       <td className="py-2 px-3 whitespace-nowrap">
-                        {ride.usageType === 'Commercial' ? (
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 whitespace-nowrap">
-                            Commercial
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold text-slate-700 bg-slate-100 border border-slate-200 whitespace-nowrap">
-                            Private
-                          </span>
-                        )}
+                        <span className="font-semibold text-slate-800 text-sm whitespace-nowrap">
+                          {ride.usageType || '-'}
+                        </span>
                       </td>
 
                       {/* 8. Total Seats */}
@@ -822,7 +822,11 @@ export default function Rides() {
                           <span className="inline-block px-3 py-0.5 rounded-full text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100">
                             {ride.status}
                           </span>
-                        ) : ride.status.toLowerCase().includes('progress') || ride.status.toLowerCase() === 'ongoing' ? (
+                        ) : ride.status.toLowerCase() === 'published' ? (
+                          <span className="inline-block px-3 py-0.5 rounded-full text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-100">
+                            {ride.status}
+                          </span>
+                        ) : ride.status.toLowerCase().includes('process') || ride.status.toLowerCase().includes('progress') || ride.status.toLowerCase() === 'ongoing' ? (
                           <span className="inline-block px-3 py-0.5 rounded-full text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200">
                             {ride.status}
                           </span>
@@ -844,7 +848,11 @@ export default function Rides() {
                       {/* 11. Action View Button */}
                       <td className="py-2 px-3 pr-4 text-center">
                         <button
-                          onClick={() => navigate(`/rides/${ride.id || ride.rideId}`)}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/rides/${ride.id || ride.rideId}`);
+                          }}
                           className="p-1.5 rounded-full hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer inline-flex items-center justify-center"
                           title="View Ride Details"
                         >

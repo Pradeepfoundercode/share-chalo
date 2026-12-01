@@ -60,14 +60,9 @@ const StatsCards = ({
         return (
           <div
             key={item.id ?? index}
-            onClick={item.onClick}
             className={`min-w-0 rounded-2xl p-2.5 sm:p-3 border shadow-2xs flex items-center gap-2.5 transition-all ${
               item.cardColor || "bg-white border-gray-200"
-            } ${effectiveHeight} ${effectiveWidth} ${
-              item.onClick
-                ? "cursor-pointer hover:shadow-xs active:scale-[0.99]"
-                : ""
-            }`}
+            } ${effectiveHeight} ${effectiveWidth}`}
           >
             {/* Icon Box */}
             <div

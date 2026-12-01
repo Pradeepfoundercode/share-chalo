@@ -25,7 +25,8 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Download
+  Download,
+  Filter
 } from 'lucide-react';
 import { getSupportTicketsApi } from '../../services/support.services';
 import Pagination from '../../components/common/Pagination';
@@ -55,6 +56,26 @@ export default function SupportComplaints() {
 
   const [entriesPerPage, setEntriesPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+
+  // Applied filter state (only applies when "Apply" button is clicked or Enter is pressed)
+  const [appliedFilters, setAppliedFilters] = useState({
+    search: '',
+    userType: 'All',
+    status: 'All',
+    startDate: '',
+    endDate: '',
+  });
+
+  const handleApplyFilters = () => {
+    setAppliedFilters({
+      search: searchQuery,
+      userType: selectedUserType,
+      status: selectedStatus,
+      startDate,
+      endDate,
+    });
+    setCurrentPage(1);
+  };
 
   // Modal detail state
   const [selectedTicket, setSelectedTicket] = useState(null);
@@ -255,32 +276,33 @@ export default function SupportComplaints() {
 
   const displayedItems = useMemo(() => {
     return mappedTickets.filter((item) => {
+      const q = appliedFilters.search.trim().toLowerCase();
       const matchesSearch =
-        searchQuery.trim() === '' ||
-        item.user?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.ticketId?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.subject?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (item.rideId && String(item.rideId).toLowerCase().includes(searchQuery.toLowerCase()));
+        q === '' ||
+        item.user?.name?.toLowerCase().includes(q) ||
+        item.ticketId?.toLowerCase().includes(q) ||
+        item.subject?.toLowerCase().includes(q) ||
+        (item.rideId && String(item.rideId).toLowerCase().includes(q));
 
       const matchesUserType =
-        selectedUserType === 'All' ||
-        (item.userType || '').toLowerCase() === selectedUserType.toLowerCase();
+        appliedFilters.userType === 'All' ||
+        (item.userType || '').toLowerCase() === appliedFilters.userType.toLowerCase();
 
       const itemStatus = item.ticketStatus || item.status || '';
       const matchesStatus =
-        selectedStatus === 'All' ||
-        itemStatus.toLowerCase() === selectedStatus.toLowerCase();
+        appliedFilters.status === 'All' ||
+        itemStatus.toLowerCase() === appliedFilters.status.toLowerCase();
 
-      if (startDate || endDate) {
+      if (appliedFilters.startDate || appliedFilters.endDate) {
         const cDate = parseComplaintDate(item.createdOn);
         if (cDate) {
-          if (startDate) {
-            const start = new Date(startDate);
+          if (appliedFilters.startDate) {
+            const start = new Date(appliedFilters.startDate);
             start.setHours(0, 0, 0, 0);
             if (cDate < start) return false;
           }
-          if (endDate) {
-            const end = new Date(endDate);
+          if (appliedFilters.endDate) {
+            const end = new Date(appliedFilters.endDate);
             end.setHours(23, 59, 59, 999);
             if (cDate > end) return false;
           }
@@ -289,7 +311,7 @@ export default function SupportComplaints() {
 
       return matchesSearch && matchesUserType && matchesStatus;
     });
-  }, [mappedTickets, searchQuery, selectedUserType, selectedStatus, startDate, endDate]);
+  }, [mappedTickets, appliedFilters]);
 
   const totalItems = ticketsResponse?.meta?.total ?? displayedItems.length;
 
@@ -386,10 +408,8 @@ export default function SupportComplaints() {
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
-                }}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleApplyFilters()}
                 placeholder="Search by name, ticket ID or subject..."
                 className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-gray-200 bg-white focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 transition-all placeholder:text-slate-400 font-semibold text-slate-900 shadow-2xs"
               />
@@ -397,7 +417,7 @@ export default function SupportComplaints() {
           </div>
 
           {/* Dropdowns Group */}
-          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-end gap-2">
+          <div className="flex flex-col sm:flex-row flex-wrap xl:flex-nowrap items-stretch sm:items-end gap-2 shrink-0">
             {/* User Type Dropdown */}
             <div className="flex-1 sm:flex-initial relative max-sm:w-full">
               <label className="block text-xs font-bold text-slate-700 mb-1 max-sm:mt-2">
@@ -698,10 +718,20 @@ export default function SupportComplaints() {
               )}
             </div>
 
+            {/* Apply Button */}
+            <button
+              type="button"
+              onClick={handleApplyFilters}
+              className="flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-bold text-black bg-[#fed011] hover:bg-amber-400 rounded-xl shadow-xs transition-all cursor-pointer w-full sm:w-auto shrink-0 whitespace-nowrap"
+            >
+              <Filter className="w-4 h-4 fill-black" />
+              <span>Apply</span>
+            </button>
+
             {/* Export Button */}
             <button
               type="button"
-              className="flex items-center justify-center gap-1.5 px-5 py-2 text-sm font-bold text-black bg-[#fed011] hover:bg-amber-400 rounded-xl shadow-xs transition-all cursor-pointer w-full sm:w-auto shrink-0"
+              className="flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-bold text-black bg-[#fed011] hover:bg-amber-400 rounded-xl shadow-xs transition-all cursor-pointer w-full sm:w-auto shrink-0 whitespace-nowrap"
             >
               <Download className="w-4 h-4" />
               <span>Export</span>

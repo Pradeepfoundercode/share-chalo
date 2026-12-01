@@ -11,36 +11,47 @@ import totalRowsIcon from '../../assets/drivers/total-rows.svg';
 import totalSeatsIcon from '../../assets/common/total-seats.svg';
 
 export default function SeatLayoutTab({ driver }) {
-  // 11 rows: 1 to 11
-  // Top: A, B (Row 11 has only 11A as per screenshot)
-  // Bottom: C, D (Row 11 has only 11C as per screenshot)
-  const topRows = [
-    { num: 1, seats: ['1A', '1B'] },
-    { num: 2, seats: ['2A', '2B'] },
-    { num: 3, seats: ['3A', '3B'] },
-    { num: 4, seats: ['4A', '4B'] },
-    { num: 5, seats: ['5A', '5B'] },
-    { num: 6, seats: ['6A', '6B'] },
-    { num: 7, seats: ['7A', '7B'] },
-    { num: 8, seats: ['8A', '8B'] },
-    { num: 9, seats: ['9A', '9B'] },
-    { num: 10, seats: ['10A', '10B'] },
-    { num: 11, seats: ['11A'] },
-  ];
+  const layoutParts = String(driver.seatArrangement || '2x2')
+    .replace(/\s+/g, '')
+    .toLowerCase()
+    .split(/[x×]/)
+    .map((n) => Number(n))
+    .filter((n) => n > 0);
+  const topPerRow = layoutParts[0] || 2;
+  const botPerRow = layoutParts[1] || 2;
+  const rowCount =
+    Number(driver.totalRows) > 0
+      ? Number(driver.totalRows)
+      : Math.max(1, Math.ceil((Number(driver.totalSeats) || 40) / (topPerRow + botPerRow)));
 
-  const bottomRows = [
-    { num: 1, seats: ['1C', '1D'] },
-    { num: 2, seats: ['2C', '2D'] },
-    { num: 3, seats: ['3C', '3D'] },
-    { num: 4, seats: ['4C', '4D'] },
-    { num: 5, seats: ['5C', '5D'] },
-    { num: 6, seats: ['6C', '6D'] },
-    { num: 7, seats: ['7C', '7D'] },
-    { num: 8, seats: ['8C', '8D'] },
-    { num: 9, seats: ['9C', '9D'] },
-    { num: 10, seats: ['10C', '10D'] },
-    { num: 11, seats: ['11C'] },
-  ];
+  const leftTotal =
+    Number(driver.leftSideSeats) > 0 ? Number(driver.leftSideSeats) : rowCount * topPerRow;
+  const rightTotal =
+    Number(driver.rightSideSeats) > 0 ? Number(driver.rightSideSeats) : rowCount * botPerRow;
+  const totalSeatsCount = Number(driver.totalSeats) > 0 ? Number(driver.totalSeats) : leftTotal + rightTotal;
+
+  let remainingLeft = leftTotal;
+  const topRows = Array.from({ length: rowCount }, (_, i) => {
+    const count = Math.min(topPerRow, Math.max(0, remainingLeft));
+    remainingLeft -= count;
+    return {
+      num: i + 1,
+      seats: Array.from({ length: count }, (__, j) => `${i + 1}${String.fromCharCode(65 + j)}`),
+    };
+  });
+
+  let remainingRight = rightTotal;
+  const bottomRows = Array.from({ length: rowCount }, (_, i) => {
+    const count = Math.min(botPerRow, Math.max(0, remainingRight));
+    remainingRight -= count;
+    return {
+      num: i + 1,
+      seats: Array.from(
+        { length: count },
+        (__, j) => `${i + 1}${String.fromCharCode(65 + topPerRow + j)}`
+      ),
+    };
+  });
 
   return (
     <div className="space-y-4">
@@ -61,83 +72,39 @@ export default function SeatLayoutTab({ driver }) {
               </h3>
             </div>
 
-            {/* List of configuration rows */}
-            <div className="space-y-4 text-sm sm:text-base pt-1">
-              {/* Bus Type */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3 text-slate-700 font-bold">
-                  <div className="w-5.5 h-5.5 flex items-center justify-center shrink-0">
-                    <img src={busTypeIcon} alt="Bus Type" className="w-full h-full object-contain" />
+            {/* List of configuration rows (Non-clickable API data) */}
+            <div className="space-y-3 text-sm pt-1">
+              {[
+                { icon: busTypeIcon, label: 'Bus Type', value: driver.seatingType || driver.seatType || '-' },
+                { icon: acTypeIcon, label: 'AC Type', value: driver.acType || '-' },
+                { icon: seatArrangementIcon, label: 'Seat Arrangement', value: driver.seatArrangement || '-' },
+                { icon: totalRowsIcon, label: 'Total Rows', value: driver.totalRows ?? '-' },
+                { icon: seatArrangementIcon, label: 'Left Side Seats', value: driver.leftSideSeats ?? '-' },
+                { icon: seatArrangementIcon, label: 'Right Side Seats', value: driver.rightSideSeats ?? '-' },
+              ].map((item, idx) => (
+                <div key={idx} className="flex items-center justify-between py-0.5">
+                  <div className="flex items-center gap-3 text-slate-700 font-bold">
+                    <div className="w-5 h-5 flex items-center justify-center shrink-0">
+                      <img src={item.icon} alt={item.label} className="w-full h-full object-contain" />
+                    </div>
+                    <span>{item.label}</span>
                   </div>
-                  <span>Bus Type</span>
+                  <span className="text-black font-bold pr-2">
+                    {item.value}
+                  </span>
                 </div>
-                <span className="px-4 py-1 rounded-lg font-bold text-xs sm:text-sm bg-[#fed011] text-black shadow-2xs">
-                  {driver.seatType || 'Seater'}
-                </span>
-              </div>
-
-              {/* AC Type */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3 text-slate-700 font-bold">
-                  <div className="w-5.5 h-5.5 flex items-center justify-center shrink-0">
-                    <img src={acTypeIcon} alt="AC Type" className="w-full h-full object-contain" />
-                  </div>
-                  <span>AC Type</span>
-                </div>
-                <span className="px-5 py-1 rounded-lg font-bold text-xs sm:text-sm bg-[#fed011] text-black shadow-2xs">
-                  {driver.acType || 'AC'}
-                </span>
-              </div>
-
-              {/* Seat Arrangement */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3 text-slate-700 font-bold">
-                  <div className="w-5.5 h-5.5 flex items-center justify-center shrink-0">
-                    <img src={seatArrangementIcon} alt="Seat Arrangement" className="w-full h-full object-contain" />
-                  </div>
-                  <span>Seat Arrangement</span>
-                </div>
-                <span className="px-4 py-1 rounded-lg font-bold text-xs sm:text-sm bg-[#fed011] text-black shadow-2xs">
-                  {driver.seatArrangement || '2 × 2'}
-                </span>
-              </div>
-
-              {/* Total Rows */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3 text-slate-700 font-bold">
-                  <div className="w-5.5 h-5.5 flex items-center justify-center shrink-0">
-                    <img src={totalRowsIcon} alt="Total Rows" className="w-full h-full object-contain" />
-                  </div>
-                  <span>Total Rows</span>
-                </div>
-                <span className="text-black font-bold pr-2">
-                  {driver.totalRows || 10}
-                </span>
-              </div>
-
-              {/* Seats per Row */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3 text-slate-700 font-bold">
-                  <div className="w-5.5 h-5.5 flex items-center justify-center shrink-0">
-                    <img src={seatArrangementIcon} alt="Seats per Row" className="w-full h-full object-contain" />
-                  </div>
-                  <span>Seats per Row</span>
-                </div>
-                <span className="text-black font-bold pr-2">
-                  4
-                </span>
-              </div>
+              ))}
 
               {/* Total Seats */}
               <div className="-mx-2.5 px-2.5 py-2 rounded-2xl bg-[#fef5d8] flex items-center justify-between">
                 <div className="flex items-center gap-3 text-black font-bold">
-                  <div className="w-7 h-7 flex items-center justify-center shrink-0">
+                  <div className="w-6.5 h-6.5 flex items-center justify-center shrink-0">
                     <img src={totalSeatsIcon} alt="Total Seats" className="w-full h-full object-contain" />
                   </div>
                   <span>Total Seats</span>
                 </div>
                 <span className="text-black font-bold pr-2">
-                  {driver.totalSeats || 40}
+                  {driver.totalSeats ?? '-'}
                 </span>
               </div>
             </div>
@@ -157,15 +124,15 @@ export default function SeatLayoutTab({ driver }) {
                   <img src={seatLayoutSectionIcon} alt="Seat Layout" className="w-full h-full object-contain" />
                 </div>
                 <h3 className="text-base font-black text-black">
-                  Seat Layout ({driver.totalSeats || 45} Seats)
+                  Seat Layout ({totalSeatsCount} Seats)
                 </h3>
               </div>
 
-              {/* Legends: Available (45), Blocked (0), Reserved (0) */}
+              {/* Legends: Available, Blocked, Reserved */}
               <div className="flex items-center gap-2 text-xs font-bold max-sm:flex-nowrap max-sm:w-full max-sm:justify-between">
                 <span className="inline-flex items-center gap-1.5 max-sm:gap-1.5 px-2.5 py-1 max-sm:px-1.5 max-sm:py-0.5 rounded-lg max-sm:rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap max-sm:text-[10px]">
                   <span className="w-2.5 h-2.5 max-sm:w-2 max-sm:h-2 rounded-[3px] bg-[#bbf7d0] border border-[#22c55e]" />
-                  Available (45)
+                  Available ({totalSeatsCount})
                 </span>
                 <span className="inline-flex items-center gap-1.5 max-sm:gap-1.5 px-2.5 py-1 max-sm:px-1.5 max-sm:py-0.5 rounded-lg max-sm:rounded-md bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap max-sm:text-[10px]">
                   <span className="w-2.5 h-2.5 max-sm:w-2 max-sm:h-2 rounded-[3px] bg-slate-300 border border-slate-400" />
@@ -210,8 +177,11 @@ export default function SeatLayoutTab({ driver }) {
                 {/* Main Passenger Deck (Inner Border Frame) */}
                 <div className="flex-1 ml-2 sm:ml-3 max-sm:ml-2 border border-slate-300 max-sm:border-[1px] rounded-2xl max-sm:rounded-xl p-2 sm:p-3 max-sm:p-1.5 flex flex-col justify-between gap-6 sm:gap-8 max-sm:gap-3 bg-[#fafbfc]/50">
 
-                  {/* Top Row: A & B Seats */}
-                  <div className="grid grid-cols-11 gap-1 sm:gap-1.5 max-sm:gap-0.5 w-full">
+                  {/* Top Row: Left Side Seats */}
+                  <div
+                    className="grid gap-1 sm:gap-1.5 max-sm:gap-0.5 w-full"
+                    style={{ gridTemplateColumns: `repeat(${rowCount}, minmax(0, 1fr))` }}
+                  >
                     {topRows.map((col) => (
                       <div key={`col-top-${col.num}`} className="flex gap-0.5 sm:gap-1 max-sm:gap-0.5">
                         {col.seats.map((seat) => (
@@ -222,15 +192,19 @@ export default function SeatLayoutTab({ driver }) {
                             {seat}
                           </div>
                         ))}
-                        {col.seats.length === 1 && (
-                          <div className="flex-1 h-9 sm:h-12 max-sm:h-7" />
-                        )}
+                        {col.seats.length < topPerRow &&
+                          Array.from({ length: topPerRow - col.seats.length }).map((__, emptyIdx) => (
+                            <div key={`empty-top-${col.num}-${emptyIdx}`} className="flex-1 h-9 sm:h-12 max-sm:h-7" />
+                          ))}
                       </div>
                     ))}
                   </div>
 
-                  {/* Bottom Row: C & D Seats */}
-                  <div className="grid grid-cols-11 gap-1 sm:gap-1.5 max-sm:gap-0.5 w-full">
+                  {/* Bottom Row: Right Side Seats */}
+                  <div
+                    className="grid gap-1 sm:gap-1.5 max-sm:gap-0.5 w-full"
+                    style={{ gridTemplateColumns: `repeat(${rowCount}, minmax(0, 1fr))` }}
+                  >
                     {bottomRows.map((col) => (
                       <div key={`col-bot-${col.num}`} className="flex gap-0.5 sm:gap-1 max-sm:gap-0.5">
                         {col.seats.map((seat) => (
@@ -241,9 +215,10 @@ export default function SeatLayoutTab({ driver }) {
                             {seat}
                           </div>
                         ))}
-                        {col.seats.length === 1 && (
-                          <div className="flex-1 h-9 sm:h-12 max-sm:h-7" />
-                        )}
+                        {col.seats.length < botPerRow &&
+                          Array.from({ length: botPerRow - col.seats.length }).map((__, emptyIdx) => (
+                            <div key={`empty-bot-${col.num}-${emptyIdx}`} className="flex-1 h-9 sm:h-12 max-sm:h-7" />
+                          ))}
                       </div>
                     ))}
                   </div>
