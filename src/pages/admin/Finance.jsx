@@ -210,20 +210,24 @@ export default function Finance() {
 
   // Earnings Chart Data & Dynamic Curve (Strictly Dynamic)
   const chartItems = useMemo(() => {
-    if (
-      apiData?.earningsOverview &&
-      Array.isArray(apiData.earningsOverview) &&
-      apiData.earningsOverview.length > 0
-    ) {
-      return apiData.earningsOverview.map((item) => {
+    const rawTrend =
+      (Array.isArray(apiData?.earningsTrend) && apiData.earningsTrend.length > 0
+        ? apiData.earningsTrend
+        : null) ||
+      (Array.isArray(apiData?.earningsOverview) && apiData.earningsOverview.length > 0
+        ? apiData.earningsOverview
+        : null);
+
+    if (rawTrend) {
+      return rawTrend.map((item) => {
         const d = new Date(item.date);
         const dayLabel = !isNaN(d.getTime())
           ? d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
           : item.date;
         return {
           day: dayLabel,
-          rideAmount: Number(item.rideAmount || 0),
-          commission: Number(item.commission || 0),
+          rideAmount: Number(item.rideFare ?? item.rideAmount ?? 0),
+          commission: Number(item.commission ?? 0),
         };
       });
     }
@@ -757,7 +761,7 @@ export default function Finance() {
                         strokeWidth="14"
                         strokeDasharray={`${paymentDistData.onlineDash} 238.7`}
                         strokeDashoffset="0"
-                        strokeLinecap="round"
+                        strokeLinecap="butt"
                       />
                     )}
                     {/* Yellow Segment: Cash Payments */}
@@ -771,7 +775,7 @@ export default function Finance() {
                         strokeWidth="14"
                         strokeDasharray={`${paymentDistData.cashDash} 238.7`}
                         strokeDashoffset={`-${paymentDistData.onlineDash}`}
-                        strokeLinecap="round"
+                        strokeLinecap="butt"
                       />
                     )}
                   </svg>

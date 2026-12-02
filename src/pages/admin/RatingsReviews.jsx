@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  MoreVertical,
   Loader2,
   AlertCircle,
   RotateCcw,
@@ -17,8 +16,6 @@ import {
 } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
 import StatsCards from '../../components/common/StatsCards';
-import group10Icon from '../../assets/common/Group (10).svg';
-import driverIcon from '../../assets/common/50faa1d6-f73a-4c77-b528-d5ff6b3e8fa5 1.svg';
 import reviewsStarIcon from '../../assets/ratings/reviews-star.svg';
 import reviewsDriverIcon from '../../assets/ratings/reviews-driver-rating.svg';
 import reviewsPassengerIcon from '../../assets/ratings/reviews-passenger-rating.svg';
@@ -712,7 +709,6 @@ export default function RatingsReviews() {
                 <th className="py-2.5 px-3.5 min-w-[260px] whitespace-nowrap">Review</th>
                 <th className="py-2.5 px-3.5 whitespace-nowrap">Ride ID</th>
                 <th className="py-2.5 px-3.5 whitespace-nowrap">Date & Time</th>
-                <th className="py-2.5 px-2.5 text-center whitespace-nowrap"></th>
               </tr>
             </thead>
 
@@ -720,7 +716,7 @@ export default function RatingsReviews() {
             <tbody className="divide-y divide-slate-100 font-semibold text-slate-800">
               {isLoading ? (
                 <tr>
-                  <td colSpan={8} className="py-16 text-center">
+                  <td colSpan={7} className="py-16 text-center">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <Loader2 className="w-8 h-8 animate-spin text-[#fed011]" />
                       <p className="text-sm font-semibold text-slate-600">Loading reviews...</p>
@@ -729,7 +725,7 @@ export default function RatingsReviews() {
                 </tr>
               ) : isError ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center">
+                  <td colSpan={7} className="py-12 text-center">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <AlertCircle className="w-8 h-8 text-rose-500" />
                       <p className="text-sm font-bold text-slate-800">
@@ -747,7 +743,7 @@ export default function RatingsReviews() {
                 </tr>
               ) : filteredReviews.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400 font-bold text-sm sm:text-base">
+                  <td colSpan={7} className="py-12 text-center text-slate-400 font-bold text-sm sm:text-base">
                     No reviews found matching your filter criteria.
                   </td>
                 </tr>
@@ -778,26 +774,17 @@ export default function RatingsReviews() {
                         </div>
                       </td>
 
-                      {/* Review For (Icon + Name + Role) */}
+                      {/* Review For (Name + Role) */}
                       <td className="py-2.5 px-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 flex items-center justify-center shrink-0 shadow-2xs">
-                            {String(item.targetRole).toLowerCase() === 'driver' ? (
-                              <img src={driverIcon} alt="Driver" className="w-5 h-5 sm:w-5.5 sm:h-5.5 object-contain" />
-                            ) : (
-                              <img src={group10Icon} alt="Passenger" className="w-5 h-5 sm:w-5.5 sm:h-5.5 object-contain" />
-                            )}
-                          </div>
-                          <div>
-                            <p className="font-bold text-slate-900 text-sm sm:text-base leading-tight whitespace-nowrap">
-                              {item.targetName}
+                        <div>
+                          <p className="font-bold text-slate-900 text-sm sm:text-base leading-tight whitespace-nowrap">
+                            {item.targetName}
+                          </p>
+                          {item.targetRole && (
+                            <p className="text-xs sm:text-sm text-slate-500 font-semibold mt-0.5 capitalize whitespace-nowrap">
+                              {item.targetRole}
                             </p>
-                            {item.targetRole && (
-                              <p className="text-xs sm:text-sm text-slate-500 font-semibold mt-0.5 capitalize whitespace-nowrap">
-                                {item.targetRole}
-                              </p>
-                            )}
-                          </div>
+                          )}
                         </div>
                       </td>
 
@@ -821,16 +808,6 @@ export default function RatingsReviews() {
                       {/* Date & Time */}
                       <td className="py-2.5 px-3.5 whitespace-nowrap text-xs sm:text-sm font-medium text-slate-700">
                         {item.dateTime}
-                      </td>
-
-                      {/* Action Menu (3-dots) */}
-                      <td className="py-2.5 px-2.5 text-center">
-                        <button
-                          className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-black transition-colors cursor-pointer"
-                          title="Options"
-                        >
-                          <MoreVertical className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
-                        </button>
                       </td>
                     </tr>
                   );
