@@ -5,7 +5,25 @@ import API from "./api";
 // ==========================================
 
 // GET Reviews List
-export const getReviewsApi = async (params = {}) => {
-  const { data } = await API.get("/admins/reviews", { params });
+export const getReviewsApi = async ({
+  reviewerRole = "all",
+  rating = "",
+  dateFrom = "",
+  dateTo = "",
+  search = "",
+  page = 1,
+  limit = 20,
+} = {}) => {
+  const { data } = await API.get("/admins/reviews", {
+    params: {
+      reviewerRole,
+      rating,
+      dateFrom,
+      dateTo,
+      search,
+      page,
+      limit,
+    },
+  });
   return data;
 };

@@ -1,9 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ChevronDown,
   Search,
   Calendar,
-  Download,
   Eye,
   ChevronLeft,
   ChevronRight,
@@ -49,7 +48,7 @@ export default function Passengers() {
 
   const handleApplyFilters = () => {
     setAppliedFilters({
-      search: searchTerm,
+      search: searchTerm.trim(),
       status: accountStatusFilter,
       startDate: startDate,
       endDate: endDate,
@@ -57,10 +56,48 @@ export default function Passengers() {
     setCurrentPage(1);
   };
 
+  // Debounce search input (3s) so API triggers automatically without clicking Apply
+  useEffect(() => {
+    const trimmed = searchTerm.trim();
+    if (trimmed === appliedFilters.search.trim()) return;
+
+    const timer = setTimeout(() => {
+      setAppliedFilters((prev) => ({
+        ...prev,
+        search: trimmed,
+      }));
+      setCurrentPage(1);
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [searchTerm, appliedFilters.search]);
+
+  // Build server-side query params
+  const queryParams = useMemo(() => {
+    const mappedStatus =
+      !appliedFilters.status ||
+      appliedFilters.status === 'All Statuses' ||
+      appliedFilters.status === 'All Status'
+        ? 'all'
+        : appliedFilters.status.toLowerCase();
+
+    return {
+      status: mappedStatus,
+      gender: 'all',
+      isPhoneVerified: 'all',
+      isOnboardingCompleted: 'all',
+      dateFrom: appliedFilters.startDate || '',
+      dateTo: appliedFilters.endDate || '',
+      search: appliedFilters.search.trim(),
+      page: currentPage,
+      limit: entriesPerPage,
+    };
+  }, [appliedFilters, currentPage, entriesPerPage]);
+
   // Fetch users/passengers from API
   const { data: usersResponse, isLoading, isError } = useQuery({
-    queryKey: ['admin-users', currentPage, entriesPerPage],
-    queryFn: () => getUsersApi({ page: currentPage, limit: entriesPerPage }),
+    queryKey: ['admin-users', queryParams],
+    queryFn: () => getUsersApi(queryParams),
   });
 
   const apiData = usersResponse?.data;
@@ -162,8 +199,12 @@ export default function Passengers() {
     setCurrentPage(1);
   };
 
-  // Filter passengers (using appliedFilters)
+  // Server-side API handles search, status, and date filtering when rawUsers is loaded
   const filteredPassengers = useMemo(() => {
+    if (rawUsers) {
+      return passengers;
+    }
+
     return passengers.filter((p) => {
       const pIdStr = String(p.passengerId || p.id || '');
       const matchesSearch =
@@ -198,7 +239,7 @@ export default function Passengers() {
 
       return matchesSearch && matchesStatus && matchesDate;
     });
-  }, [passengers, appliedFilters]);
+  }, [rawUsers, passengers, appliedFilters]);
 
   // Stats cards configuration for reusable StatsCards
   const passengerStats = useMemo(() => [
@@ -267,58 +308,6 @@ export default function Passengers() {
     appliedFilters.endDate
   );
 
-  // Export filtered passengers as CSV
-  const handleExportPassengers = () => {
-    if (!filteredPassengers || filteredPassengers.length === 0) {
-      toast.error('No data available');
-      return;
-    }
-
-    const headers = [
-      '#',
-      'Passenger Name',
-      'Passenger ID',
-      'Mobile Number',
-      'Email',
-      'Registered On',
-      'Total Bookings',
-      'Completed Rides',
-      'Cancelled Rides',
-      'Account Status',
-    ];
-
-    const rows = filteredPassengers.map((p, index) => [
-      (currentPage - 1) * entriesPerPage + index + 1,
-      p.name ?? '-',
-      p.passengerId ?? '-',
-      p.mobile ?? '-',
-      p.email ?? '-',
-      p.registeredOnFormatted ?? '-',
-      p.totalBookings ?? 0,
-      p.completedRides ?? 0,
-      p.cancelledRides ?? 0,
-      p.accountStatus ?? '-',
-    ]);
-
-    const csvContent = [
-      headers.join(','),
-      ...rows.map((row) =>
-        row.map((val) => `"${String(val).replace(/"/g, '""')}"`).join(',')
-      ),
-    ].join('\n');
-
-    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const dateStr = new Date().toISOString().slice(0, 10);
-    link.setAttribute('href', url);
-    link.setAttribute('download', `passengers_${dateStr}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
   return (
     <div className="space-y-5 sm:space-y-6 select-none pb-10 sm:pb-12">
       {/* =========================================================
@@ -335,7 +324,7 @@ export default function Passengers() {
           SEARCH & CONTROLS FILTER BAR
           ========================================================= */}
       <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-gray-100 shadow-2xs flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-3 sm:gap-2.5">
-        {/* Search by Name, Mobile, Passenger ID */}
+        {/* Search by Name or Mobile Number */}
         <div className="relative w-full lg:max-w-md">
           <Search className="w-4.5 h-4.5 sm:w-5 sm:h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
@@ -343,7 +332,7 @@ export default function Passengers() {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleApplyFilters()}
-            placeholder="Search by Name, Mobile or ID..."
+            placeholder="Search by Name or Mobile Number..."
             className="w-full pl-10 pr-4 py-2 sm:py-2 text-sm rounded-xl border border-gray-200 bg-white focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 transition-all placeholder:text-slate-400 font-medium"
           />
         </div>
@@ -620,16 +609,6 @@ export default function Passengers() {
           >
             <Filter className="w-4 h-4 fill-black" />
             <span>Apply</span>
-          </button>
-
-          {/* Export Button */}
-          <button
-            type="button"
-            onClick={handleExportPassengers}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 text-sm font-bold text-black bg-[#fed011] hover:bg-amber-400 rounded-xl shadow-xs transition-all cursor-pointer"
-          >
-            <Download className="w-4 h-4 stroke-[2.4]" />
-            <span>Export</span>
           </button>
         </div>
       </div>

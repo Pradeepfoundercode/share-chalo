@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Download,
   MoreVertical,
   Loader2,
   AlertCircle,
@@ -163,25 +162,41 @@ export default function RatingsReviews() {
   const [currentPage, setCurrentPage] = useState(1);
   const [entriesPerPage, setEntriesPerPage] = useState(20);
 
-  // Filters applied state (applied when user clicks "Apply" button or presses Enter)
+  // Filters applied state (applied when user clicks "Apply" button, presses Enter, or 3s search debounce)
   const [appliedFilters, setAppliedFilters] = useState({
-    rating: undefined,
-    dateFrom: undefined,
-    dateTo: undefined,
-    search: undefined,
-    targetRole: 'All',
+    rating: '',
+    dateFrom: '',
+    dateTo: '',
+    search: '',
+    reviewerRole: 'all',
   });
 
   const handleApply = () => {
     setCurrentPage(1);
     setAppliedFilters({
-      rating: ratingFilter !== 'All' ? Number(ratingFilter) : undefined,
-      dateFrom: startDate || undefined,
-      dateTo: endDate || undefined,
-      search: searchTerm.trim() || undefined,
-      targetRole: roleFilter,
+      rating: ratingFilter !== 'All' ? Number(ratingFilter) : '',
+      dateFrom: startDate || '',
+      dateTo: endDate || '',
+      search: searchTerm.trim(),
+      reviewerRole: roleFilter === 'All' ? 'all' : roleFilter.toLowerCase(),
     });
   };
+
+  // Debounce search input (3s) so API triggers automatically without clicking Apply
+  useEffect(() => {
+    const trimmed = searchTerm.trim();
+    if (trimmed === (appliedFilters.search || '').trim()) return;
+
+    const timer = setTimeout(() => {
+      setAppliedFilters((prev) => ({
+        ...prev,
+        search: trimmed,
+      }));
+      setCurrentPage(1);
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [searchTerm, appliedFilters.search]);
 
   // Scroll to top on page change
   useEffect(() => {
@@ -192,14 +207,15 @@ export default function RatingsReviews() {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [currentPage]);
 
-  // Direct query parameters passed straight to API without unnecessary conditions
+  // Direct query parameters passed straight to API
   const queryParams = {
+    reviewerRole: appliedFilters.reviewerRole || 'all',
+    rating: appliedFilters.rating ?? '',
+    dateFrom: appliedFilters.dateFrom || '',
+    dateTo: appliedFilters.dateTo || '',
+    search: appliedFilters.search || '',
     page: currentPage,
     limit: entriesPerPage,
-    ...(appliedFilters.rating && { rating: appliedFilters.rating }),
-    ...(appliedFilters.dateFrom && { dateFrom: appliedFilters.dateFrom }),
-    ...(appliedFilters.dateTo && { dateTo: appliedFilters.dateTo }),
-    ...(appliedFilters.search && { search: appliedFilters.search }),
   };
 
   // ========================================
@@ -227,7 +243,11 @@ export default function RatingsReviews() {
     return [];
   }, [apiData]);
 
-  const stats = apiData?.stats || apiData?.summary || reviewsResponse?.stats;
+  const stats =
+    apiData?.stats ||
+    apiData?.summary ||
+    reviewsResponse?.stats ||
+    reviewsResponse?.summary;
 
   const summaryStats = {
     overallRating: stats?.overallRating ?? stats?.averageRating ?? stats?.avgRating ?? 0,
@@ -250,11 +270,11 @@ export default function RatingsReviews() {
     setTempEnd('');
     setCurrentPage(1);
     setAppliedFilters({
-      rating: undefined,
-      dateFrom: undefined,
-      dateTo: undefined,
-      search: undefined,
-      targetRole: 'All',
+      rating: '',
+      dateFrom: '',
+      dateTo: '',
+      search: '',
+      reviewerRole: 'all',
     });
   };
 
@@ -282,66 +302,8 @@ export default function RatingsReviews() {
     );
   };
 
-  // Filtered reviews: server handles activeTab (reviewerRole), rating, dateFrom, dateTo, search.
-  // roleFilter (Review For dropdown) filters locally on targetRole if selected.
-  const filteredReviews = useMemo(() => {
-    return allReviews.filter((item) => {
-      if (appliedFilters.targetRole && appliedFilters.targetRole !== 'All') {
-        if (String(item.targetRole).toLowerCase() !== appliedFilters.targetRole.toLowerCase()) return false;
-      }
-      return true;
-    });
-  }, [allReviews, appliedFilters.targetRole]);
-
-  // Export filtered reviews as CSV
-  const handleExportReviews = () => {
-    if (!filteredReviews || filteredReviews.length === 0) {
-      toast.error('No data available');
-      return;
-    }
-
-    const headers = [
-      '#',
-      'Reviewer',
-      'Reviewer Role',
-      'Review For',
-      'Target Role',
-      'Rating',
-      'Review',
-      'Ride ID',
-      'Date & Time',
-    ];
-
-    const rows = filteredReviews.map((item, idx) => [
-      (currentPage - 1) * entriesPerPage + idx + 1,
-      item.reviewerName ?? '-',
-      item.reviewerRole ?? '-',
-      item.targetName ?? '-',
-      item.targetRole ?? '-',
-      item.rating ?? 0,
-      item.review ?? item.comment ?? '-',
-      item.rideId ?? '-',
-      item.dateTime ?? '-',
-    ]);
-
-    const csvContent = [
-      headers.join(','),
-      ...rows.map((row) =>
-        row.map((val) => `"${String(val).replace(/"/g, '""')}"`).join(',')
-      ),
-    ].join('\n');
-
-    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const dateStr = new Date().toISOString().slice(0, 10);
-    link.setAttribute('href', url);
-    link.setAttribute('download', `reviews_${dateStr}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
+  // Server-side API handles reviewerRole, rating, dateFrom, dateTo, and search
+  const filteredReviews = allReviews;
 
   const reviewStatsItems = [
     {
@@ -473,10 +435,10 @@ export default function RatingsReviews() {
             )}
           </div>
 
-          {/* Review For / Role Dropdown */}
+          {/* Reviewer Role Dropdown */}
           <div className="flex-1 sm:flex-initial relative max-sm:w-full">
             <label className="block text-xs font-bold text-slate-700 mb-1 max-sm:mt-1">
-              Review For
+              Reviewer Role
             </label>
             <button
               type="button"
@@ -487,14 +449,7 @@ export default function RatingsReviews() {
               }}
               className="w-full sm:w-42 flex items-center justify-between px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-gray-200 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer shadow-2xs transition-colors"
             >
-              <span className="flex items-center gap-1.5 truncate">
-                <img
-                  src={roleFilter === 'Driver' ? driverIcon : group10Icon}
-                  alt="Role"
-                  className="w-3.5 h-3.5 object-contain opacity-70"
-                />
-                <span className="truncate">{roleFilter === 'All' ? 'All Roles' : `For ${roleFilter}`}</span>
-              </span>
+              <span className="truncate">{roleFilter === 'All' ? 'All Roles' : roleFilter}</span>
               <ChevronDown
                 className={`w-4 h-4 text-slate-400 transition-transform ${roleDropdownOpen ? 'rotate-180' : ''
                   }`}
@@ -519,7 +474,7 @@ export default function RatingsReviews() {
                         : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
                         }`}
                     >
-                      {rf === 'All' ? 'All Roles' : `For ${rf}`}
+                      {rf === 'All' ? 'All Roles' : rf}
                     </button>
                   );
                 })}
@@ -737,16 +692,6 @@ export default function RatingsReviews() {
           >
             <Filter className="w-4 h-4 fill-black" />
             <span>Apply</span>
-          </button>
-
-          {/* Export Button */}
-          <button
-            type="button"
-            onClick={handleExportReviews}
-            className="flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-bold text-black bg-[#fed011] hover:bg-amber-400 rounded-xl shadow-xs transition-all cursor-pointer max-sm:w-full shrink-0 whitespace-nowrap"
-          >
-            <Download className="w-4 h-4 stroke-[2.4]" />
-            <span>Export</span>
           </button>
         </div>
       </div>

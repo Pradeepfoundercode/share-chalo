@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -54,10 +54,10 @@ export default function SupportComplaints() {
   const [tempStart, setTempStart] = useState('');
   const [tempEnd, setTempEnd] = useState('');
 
-  const [entriesPerPage, setEntriesPerPage] = useState(10);
+  const [entriesPerPage, setEntriesPerPage] = useState(20);
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Applied filter state (only applies when "Apply" button is clicked or Enter is pressed)
+  // Applied filter state (only applies when "Apply" button is clicked, Enter is pressed, or 3s search debounce)
   const [appliedFilters, setAppliedFilters] = useState({
     search: '',
     userType: 'All',
@@ -68,7 +68,7 @@ export default function SupportComplaints() {
 
   const handleApplyFilters = () => {
     setAppliedFilters({
-      search: searchQuery,
+      search: searchQuery.trim(),
       userType: selectedUserType,
       status: selectedStatus,
       startDate,
@@ -76,6 +76,22 @@ export default function SupportComplaints() {
     });
     setCurrentPage(1);
   };
+
+  // Debounce search input (3s) so API triggers automatically without clicking Apply
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (trimmed === appliedFilters.search.trim()) return;
+
+    const timer = setTimeout(() => {
+      setAppliedFilters((prev) => ({
+        ...prev,
+        search: trimmed,
+      }));
+      setCurrentPage(1);
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery, appliedFilters.search]);
 
   // Modal detail state
   const [selectedTicket, setSelectedTicket] = useState(null);
@@ -120,55 +136,54 @@ export default function SupportComplaints() {
     return isNaN(d.getTime()) ? null : d;
   };
 
-  // Status Badge styling & dot
+  // Status text styling (plain text without pill box)
   const renderStatusBadge = (status) => {
     const s = status || 'Open';
     switch (s) {
       case 'Open':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs sm:text-[13px] font-bold text-rose-600 bg-rose-50 border border-rose-200 whitespace-nowrap">
-            <img src={openAlertCircleIcon} alt="Open" className="w-3.5 h-3.5 object-contain shrink-0" />
-            <span>Open</span>
-          </span>
-        );
+        return <span className="text-xs sm:text-sm font-bold text-rose-600 whitespace-nowrap">Open</span>;
       case 'In Progress':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-4 py-1 rounded-full text-xs sm:text-[13px] font-bold text-blue-600 bg-blue-50 border border-blue-200 whitespace-nowrap">
-            <img src={inProgressRefreshIcon} alt="In Progress" className="w-3.5 h-3.5 object-contain shrink-0" />
-            <span>In Progress</span>
-          </span>
-        );
+        return <span className="text-xs sm:text-sm font-bold text-blue-600 whitespace-nowrap">In Progress</span>;
       case 'Resolved':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs sm:text-[13px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 whitespace-nowrap">
-            <img src={resolvedCheckIcon} alt="Resolved" className="w-3.5 h-3.5 object-contain shrink-0" />
-            <span>Resolved</span>
-          </span>
-        );
+        return <span className="text-xs sm:text-sm font-bold text-emerald-700 whitespace-nowrap">Resolved</span>;
       case 'Closed':
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs sm:text-[13px] font-bold text-purple-700 bg-purple-50 border border-purple-200 whitespace-nowrap">
-            <img src={closedCircleIcon} alt="Closed" className="w-3.5 h-3.5 object-contain shrink-0" />
-            <span>Closed</span>
-          </span>
-        );
+        return <span className="text-xs sm:text-sm font-bold text-purple-700 whitespace-nowrap">Closed</span>;
       default:
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs sm:text-[13px] font-bold text-slate-600 bg-slate-100 whitespace-nowrap">
-            <span>{s}</span>
-          </span>
-        );
+        return <span className="text-xs sm:text-sm font-bold text-slate-700 whitespace-nowrap">{s}</span>;
     }
   };
 
+  // Build server-side query params
+  const queryParams = useMemo(() => {
+    const userTypeMap = {
+      All: 'all',
+      Passenger: 'passenger',
+      Driver: 'driver',
+    };
+
+    const statusMap = {
+      All: 'all',
+      Open: 'open',
+      'In Progress': 'in_progress',
+      Resolved: 'resolved',
+      Closed: 'closed',
+    };
+
+    return {
+      userType: userTypeMap[appliedFilters.userType] ?? 'all',
+      status: statusMap[appliedFilters.status] ?? 'all',
+      dateFrom: appliedFilters.startDate || '',
+      dateTo: appliedFilters.endDate || '',
+      search: appliedFilters.search.trim(),
+      page: currentPage,
+      limit: entriesPerPage,
+    };
+  }, [appliedFilters, currentPage, entriesPerPage]);
+
   // Fetch support tickets from API
   const { data: ticketsResponse, isLoading, isError } = useQuery({
-    queryKey: ['admin-support-tickets', currentPage, entriesPerPage],
-    queryFn: () =>
-      getSupportTicketsApi({
-        page: currentPage,
-        limit: entriesPerPage,
-      }),
+    queryKey: ['admin-support-tickets', queryParams],
+    queryFn: () => getSupportTicketsApi(queryParams),
   });
 
   const apiData = ticketsResponse?.data;
@@ -191,7 +206,10 @@ export default function SupportComplaints() {
       const userType = item.userType || (item.role === 'driver' ? 'Driver' : 'Passenger');
       const category = item.category || item.type || 'Ride Issue';
       const subject = item.subject || item.title || item.issue || '-';
-      const rideId = item.rideId || item.relatedRide?.rideId || (item.tripId ? `${item.tripId}` : null);
+      const rideId =
+        item.rideId ||
+        item.relatedRide?.rideId ||
+        (item.tripId ? `${item.tripId}` : item.bookingId ? `${item.bookingId}` : null);
 
       let createdOn = '-';
       let createdTime = '';
@@ -245,7 +263,11 @@ export default function SupportComplaints() {
     });
   }, [rawTickets]);
 
-  const apiStats = apiData?.stats || ticketsResponse?.stats;
+  const apiStats =
+    apiData?.stats ||
+    apiData?.summary ||
+    ticketsResponse?.stats ||
+    ticketsResponse?.summary;
   const summaryStats = useMemo(() => {
     if (apiStats) {
       return {
@@ -274,44 +296,8 @@ export default function SupportComplaints() {
     };
   }, [apiStats, ticketsResponse, rawTickets]);
 
-  const displayedItems = useMemo(() => {
-    return mappedTickets.filter((item) => {
-      const q = appliedFilters.search.trim().toLowerCase();
-      const matchesSearch =
-        q === '' ||
-        item.user?.name?.toLowerCase().includes(q) ||
-        item.ticketId?.toLowerCase().includes(q) ||
-        item.subject?.toLowerCase().includes(q) ||
-        (item.rideId && String(item.rideId).toLowerCase().includes(q));
-
-      const matchesUserType =
-        appliedFilters.userType === 'All' ||
-        (item.userType || '').toLowerCase() === appliedFilters.userType.toLowerCase();
-
-      const itemStatus = item.ticketStatus || item.status || '';
-      const matchesStatus =
-        appliedFilters.status === 'All' ||
-        itemStatus.toLowerCase() === appliedFilters.status.toLowerCase();
-
-      if (appliedFilters.startDate || appliedFilters.endDate) {
-        const cDate = parseComplaintDate(item.createdOn);
-        if (cDate) {
-          if (appliedFilters.startDate) {
-            const start = new Date(appliedFilters.startDate);
-            start.setHours(0, 0, 0, 0);
-            if (cDate < start) return false;
-          }
-          if (appliedFilters.endDate) {
-            const end = new Date(appliedFilters.endDate);
-            end.setHours(23, 59, 59, 999);
-            if (cDate > end) return false;
-          }
-        }
-      }
-
-      return matchesSearch && matchesUserType && matchesStatus;
-    });
-  }, [mappedTickets, appliedFilters]);
+  // Server-side API handles userType, status, dateFrom, dateTo, and search
+  const displayedItems = mappedTickets;
 
   const totalItems = ticketsResponse?.meta?.total ?? displayedItems.length;
 
@@ -752,8 +738,7 @@ export default function SupportComplaints() {
                 <th className="py-2.5 px-3.5 whitespace-nowrap">Ticket ID</th>
                 <th className="py-2.5 px-3.5 whitespace-nowrap">Category</th>
                 <th className="py-2.5 px-3.5 min-w-[200px] whitespace-nowrap">Subject</th>
-                <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Ride ID</th>
-                <th className="py-2.5 px-3.5 whitespace-nowrap">Created On</th>
+                <th className="py-2.5 px-3.5 whitespace-nowrap">Created At</th>
                 <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Status</th>
                 <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Action</th>
               </tr>
@@ -761,7 +746,7 @@ export default function SupportComplaints() {
             <tbody className="divide-y divide-slate-100 font-semibold text-slate-800">
               {isLoading && (
                 <tr>
-                  <td colSpan="10" className="py-12 text-center">
+                  <td colSpan="9" className="py-12 text-center">
                     <div className="flex items-center justify-center gap-2 text-amber-500 font-semibold text-sm">
                       <RefreshCw className="w-5 h-5 animate-spin" />
                       <span>Loading support tickets...</span>
@@ -784,19 +769,12 @@ export default function SupportComplaints() {
                   {/* User */}
                   <td className="py-2 px-3.5">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8.5 h-8.5 rounded-full border border-amber-300 ring-1 ring-amber-100 shrink-0 overflow-hidden bg-amber-50 flex items-center justify-center">
-                        {item.user.avatar ? (
-                          <img
-                            src={item.user.avatar}
-                            alt={item.user.name}
-                            className="w-full h-full object-cover rounded-full"
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none';
-                            }}
-                          />
-                        ) : (
-                          <User className="w-4 h-4 text-slate-400" />
-                        )}
+                      <div className="w-11 h-11 rounded-full border border-amber-300 ring-1 ring-amber-100 shrink-0 overflow-hidden bg-amber-50 flex items-center justify-center">
+                        <img
+                          src={item.user.avatar || ''}
+                          alt={item.user.name || 'User'}
+                          className="w-full h-full object-cover rounded-full"
+                        />
                       </div>
                       <span className="font-bold text-slate-900 text-sm sm:text-base whitespace-nowrap">
                         {item.user.name}
@@ -804,38 +782,19 @@ export default function SupportComplaints() {
                     </div>
                   </td>
 
-                  {/* User Type Badge */}
-                  <td className="py-2 px-3.5 whitespace-nowrap">
-                    {item.userType === 'Passenger' ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold text-sky-800 bg-sky-50 border border-sky-200">
-                        <User className="w-3.5 h-3.5 text-sky-600" />
-                        Passenger
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200">
-                        <span className="w-3.5 h-3.5 rounded-full border border-emerald-600 flex items-center justify-center text-[9px] font-black">
-                          ✓
-                        </span>
-                        Driver
-                      </span>
-                    )}
+                  {/* User Type */}
+                  <td className="py-2 px-3.5 whitespace-nowrap text-xs sm:text-sm font-semibold text-slate-800">
+                    {item.userType}
                   </td>
 
                   {/* Ticket ID */}
-                  <td className="py-2 px-3.5 whitespace-nowrap">
-                    <span className="inline-block bg-[#fffdf0] border border-amber-200/80 px-2.5 py-0.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 shadow-2xs font-mono">
-                      {item.ticketId}
-                    </span>
+                  <td className="py-2 px-3.5 whitespace-nowrap text-xs sm:text-sm font-bold text-slate-900">
+                    {item.ticketId}
                   </td>
 
                   {/* Category */}
-                  <td className="py-2 px-3.5 whitespace-nowrap">
-                    <div className="flex items-center gap-2 text-slate-800 font-bold">
-                      <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
-                        {renderCategoryIcon(item.category)}
-                      </div>
-                      <span className="text-xs sm:text-sm font-bold text-slate-900">{item.category}</span>
-                    </div>
+                  <td className="py-2 px-3.5 whitespace-nowrap text-xs sm:text-sm font-semibold text-slate-800 capitalize">
+                    {item.category}
                   </td>
 
                   {/* Subject */}
@@ -845,18 +804,7 @@ export default function SupportComplaints() {
                     </span>
                   </td>
 
-                  {/* Ride ID */}
-                  <td className="py-2 px-3.5 text-center whitespace-nowrap">
-                    {item.rideId ? (
-                      <span className="inline-block bg-[#fffdf0] border border-amber-200/80 px-2.5 py-0.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 shadow-2xs">
-                        {item.rideId}
-                      </span>
-                    ) : (
-                      <span className="text-slate-400 font-bold text-sm sm:text-base">—</span>
-                    )}
-                  </td>
-
-                  {/* Created On */}
+                  {/* Created At */}
                   <td className="py-2 px-3.5 whitespace-nowrap">
                     <div className="text-xs sm:text-sm font-medium text-slate-700">
                       {item.createdOn}
@@ -889,7 +837,7 @@ export default function SupportComplaints() {
 
               {!isLoading && displayedItems.length === 0 && (
                 <tr>
-                  <td colSpan="10" className="py-12 text-center text-slate-400 font-bold text-sm sm:text-base">
+                  <td colSpan="9" className="py-12 text-center text-slate-400 font-bold text-sm sm:text-base">
                     No support tickets found
                   </td>
                 </tr>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -32,7 +32,6 @@ import StatsCards from '../../components/common/StatsCards';
 import totalNotificationsIcon from '../../assets/notifications/notification-transparent.svg';
 import sentNotificationsIcon from '../../assets/common/b526c866-7ce7-4c15-848e-ed8378b03085 32 (1).svg';
 import scheduledNotificationsIcon from '../../assets/notifications/calendar-blue.svg';
-import failedNotificationsIcon from '../../assets/common/blocked-cancelled.svg';
 import notificationListIcon from '../../assets/notifications/finance-list.svg';
 import sendPlaneIcon from '../../assets/notifications/send-plane-icon.svg';
 
@@ -66,7 +65,7 @@ export default function Notifications() {
 
   const handleApplyFilters = () => {
     setAppliedFilters({
-      search: searchTerm,
+      search: searchTerm.trim(),
       recipient: selectedRecipient,
       status: selectedStatus,
       startDate: startDate,
@@ -75,14 +74,51 @@ export default function Notifications() {
     setCurrentPage(1);
   };
 
+  // Debounce search input (3s) so API triggers automatically without clicking Apply
+  useEffect(() => {
+    const trimmed = searchTerm.trim();
+    if (trimmed === appliedFilters.search.trim()) return;
+
+    const timer = setTimeout(() => {
+      setAppliedFilters((prev) => ({
+        ...prev,
+        search: trimmed,
+      }));
+      setCurrentPage(1);
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [searchTerm, appliedFilters.search]);
+
+  // Build server-side query params
+  const queryParams = useMemo(() => {
+    const targetMap = {
+      'All Recipients': 'all',
+      'All Users': 'all',
+      Passengers: 'passengers',
+      Drivers: 'drivers',
+    };
+
+    const statusMap = {
+      'All Status': 'all',
+      Sent: 'sent',
+      Scheduled: 'scheduled',
+      Failed: 'failed',
+    };
+
+    return {
+      target: targetMap[appliedFilters.recipient] ?? 'all',
+      status: statusMap[appliedFilters.status] ?? 'all',
+      search: appliedFilters.search.trim(),
+      page: currentPage,
+      limit: entriesPerPage,
+    };
+  }, [appliedFilters, currentPage, entriesPerPage]);
+
   // Fetch Notifications from API
   const { data: notificationsResponse, isLoading } = useQuery({
-    queryKey: ['admin-notifications', currentPage, entriesPerPage],
-    queryFn: () =>
-      getNotificationsApi({
-        page: currentPage,
-        limit: entriesPerPage,
-      }),
+    queryKey: ['admin-notifications', queryParams],
+    queryFn: () => getNotificationsApi(queryParams),
   });
 
   // Delete Notification mutation
@@ -217,20 +253,28 @@ export default function Notifications() {
     setCurrentPage(1);
   };
 
-  // Summary counts for Stats cards (calculated directly from API data)
+  // Summary counts for Stats cards (from API stats/summary)
+  const apiStats =
+    notificationsResponse?.stats ||
+    notificationsResponse?.summary ||
+    notificationsResponse?.data?.stats ||
+    notificationsResponse?.data?.summary ||
+    null;
+
   const summary = useMemo(() => {
-    const total = notificationsResponse?.meta?.total ?? rawNotifications.length;
-    const sent = mappedNotifications.filter((n) => (n.status || '').toLowerCase() === 'sent').length;
-    const scheduled = mappedNotifications.filter((n) => (n.status || '').toLowerCase() === 'scheduled').length;
-    const failed = mappedNotifications.filter((n) => (n.status || '').toLowerCase() === 'failed').length;
+    const total =
+      apiStats?.totalNotifications ??
+      notificationsResponse?.meta?.total ??
+      rawNotifications.length;
+    const sent = apiStats?.sentCount ?? 0;
+    const scheduled = apiStats?.scheduledCount ?? 0;
 
     return {
       totalNotifications: Number(total || 0).toLocaleString('en-IN'),
-      sent: String(sent || 0),
-      scheduled: String(scheduled || 0),
-      failed: String(failed || 0),
+      sent: Number(sent || 0).toLocaleString('en-IN'),
+      scheduled: Number(scheduled || 0).toLocaleString('en-IN'),
     };
-  }, [notificationsResponse, rawNotifications.length, mappedNotifications]);
+  }, [apiStats, notificationsResponse?.meta?.total, rawNotifications.length]);
 
   // Stats cards configuration for reusable StatsCards
   const notificationStatsItems = [
@@ -267,19 +311,6 @@ export default function Notifications() {
       image: scheduledNotificationsIcon,
       cardColor: 'bg-[#f0f9ff] border-sky-200',
       iconBg: 'bg-[#e0f2fe]',
-      iconBoxSize: 'w-12 h-12 sm:w-14 sm:h-14 rounded-2xl',
-      iconSize: 'w-7 h-7 sm:w-8 sm:h-8 object-contain',
-      valueClassName: 'text-2xl sm:text-3xl font-black text-slate-900',
-      labelClassName: 'text-xs sm:text-sm font-bold text-slate-700',
-      height: 'p-3.5 sm:p-4',
-    },
-    {
-      id: 'failed-notifications',
-      label: 'Failed',
-      value: summary.failed,
-      image: failedNotificationsIcon,
-      cardColor: 'bg-[#fff1f2] border-rose-200',
-      iconBg: 'bg-[#ffe4e6]',
       iconBoxSize: 'w-12 h-12 sm:w-14 sm:h-14 rounded-2xl',
       iconSize: 'w-7 h-7 sm:w-8 sm:h-8 object-contain',
       valueClassName: 'text-2xl sm:text-3xl font-black text-slate-900',
@@ -347,49 +378,29 @@ export default function Notifications() {
     );
   };
 
-  // Filtered notifications
+  // Server-side API handles target, status, and search; apply optional date filter if selected
   const filteredNotifications = useMemo(() => {
+    if (!appliedFilters.startDate && !appliedFilters.endDate) {
+      return mappedNotifications;
+    }
+
     return mappedNotifications.filter((item) => {
-      const query = appliedFilters.search.toLowerCase().trim();
-      const matchesSearch =
-        query === '' ||
-        item.title.toLowerCase().includes(query) ||
-        item.message.toLowerCase().includes(query) ||
-        (item.fullMessage && item.fullMessage.toLowerCase().includes(query)) ||
-        (item.id && item.id.toLowerCase().includes(query));
-
-      const matchesRecipient =
-        appliedFilters.recipient === 'All Recipients' ||
-        appliedFilters.recipient === 'All Users' ||
-        appliedFilters.recipient === 'All' ||
-        item.recipient.toLowerCase().includes(appliedFilters.recipient.toLowerCase());
-
-      const matchesStatus =
-        appliedFilters.status === 'All Status' ||
-        appliedFilters.status === 'All Status' ||
-        appliedFilters.status === 'All' ||
-        item.status.toLowerCase() === appliedFilters.status.toLowerCase();
-
-      let matchesDate = true;
-      if (appliedFilters.startDate || appliedFilters.endDate) {
-        const itemDate = parseNotificationDate(item.createdAt || item.sentOn || item.date);
-        if (itemDate) {
-          if (appliedFilters.startDate) {
-            const start = new Date(appliedFilters.startDate);
-            start.setHours(0, 0, 0, 0);
-            if (itemDate < start) matchesDate = false;
-          }
-          if (appliedFilters.endDate) {
-            const end = new Date(appliedFilters.endDate);
-            end.setHours(23, 59, 59, 999);
-            if (itemDate > end) matchesDate = false;
-          }
+      const itemDate = parseNotificationDate(item.createdAt || item.sentOn || item.date);
+      if (itemDate) {
+        if (appliedFilters.startDate) {
+          const start = new Date(appliedFilters.startDate);
+          start.setHours(0, 0, 0, 0);
+          if (itemDate < start) return false;
+        }
+        if (appliedFilters.endDate) {
+          const end = new Date(appliedFilters.endDate);
+          end.setHours(23, 59, 59, 999);
+          if (itemDate > end) return false;
         }
       }
-
-      return matchesSearch && matchesRecipient && matchesStatus && matchesDate;
+      return true;
     });
-  }, [mappedNotifications, appliedFilters]);
+  }, [mappedNotifications, appliedFilters.startDate, appliedFilters.endDate]);
 
   const isServerPaginated = Boolean(
     notificationsResponse?.meta &&
@@ -446,7 +457,7 @@ export default function Notifications() {
           ========================================================= */}
       <StatsCards
         items={notificationStatsItems}
-        columns="grid-cols-2 lg:grid-cols-4 gap-3.5"
+        columns="grid-cols-1 sm:grid-cols-3 gap-3.5"
         valueFirst={true}
       />
 

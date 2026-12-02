@@ -1,9 +1,39 @@
 import API from "./api";
 
 
-export const getDriversApi = async ({ page = 1, limit = 20 } = {}) => {
+export const getDriversApi = async ({
+  status = "all",
+  accountStatus = "all",
+  vehicleCategory = "",
+  vehicleTypeId = "",
+  profileStatus = "all",
+  kycStatus = "all",
+  vehicleStatus = "all",
+  isOnline = "all",
+  city = "",
+  dateFrom = "",
+  dateTo = "",
+  search = "",
+  page = 1,
+  limit = 20,
+} = {}) => {
   const { data } = await API.get("/admins/drivers", {
-    params: { page, limit },
+    params: {
+      status,
+      accountStatus,
+      vehicleCategory,
+      vehicleTypeId,
+      profileStatus,
+      kycStatus,
+      vehicleStatus,
+      isOnline,
+      city,
+      dateFrom,
+      dateTo,
+      search,
+      page,
+      limit,
+    },
   });
   return data;
 };

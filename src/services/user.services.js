@@ -4,13 +4,87 @@ import API from "./api";
 // USERS / PASSENGERS SERVICES
 // ========================================
 
-export const getUsersApi = async ({ page = 1, limit = 20 } = {}) => {
-  const { data } = await API.get("/admins/users", { params: { page, limit } });
+export const getUsersApi = async ({
+  status = "all",
+  gender = "all",
+  isPhoneVerified = "all",
+  isOnboardingCompleted = "all",
+  dateFrom = "",
+  dateTo = "",
+  search = "",
+  page = 1,
+  limit = 20,
+} = {}) => {
+  const { data } = await API.get("/admins/users", {
+    params: {
+      status,
+      gender,
+      isPhoneVerified,
+      isOnboardingCompleted,
+      dateFrom,
+      dateTo,
+      search,
+      page,
+      limit,
+    },
+  });
   return data;
 };
 
 export const getUserByIdApi = async (userId) => {
   const { data } = await API.get(`/admins/users/${userId}`);
+  return data;
+};
+
+export const getUserBookingsApi = async (
+  userId,
+  {
+    status = "all",
+    dateFrom = "",
+    dateTo = "",
+    search = "",
+    page = 1,
+    limit = 20,
+  } = {}
+) => {
+  const { data } = await API.get(`/admins/users/${userId}/bookings`, {
+    params: {
+      status,
+      dateFrom,
+      dateTo,
+      search,
+      page,
+      limit,
+    },
+  });
+  return data;
+};
+
+export const getUserPaymentsApi = async (
+  userId,
+  {
+    paymentStatus = "all",
+    advancePaymentStatus = "all",
+    paymentMethod = "all",
+    dateFrom = "",
+    dateTo = "",
+    search = "",
+    page = 1,
+    limit = 20,
+  } = {}
+) => {
+  const { data } = await API.get(`/admins/users/${userId}/payments`, {
+    params: {
+      paymentStatus,
+      advancePaymentStatus,
+      paymentMethod,
+      dateFrom,
+      dateTo,
+      search,
+      page,
+      limit,
+    },
+  });
   return data;
 };
 

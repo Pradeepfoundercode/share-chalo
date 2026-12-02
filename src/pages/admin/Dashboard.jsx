@@ -915,52 +915,47 @@ export default function Dashboard() {
             </div>
 
             {/* Total Bookings & Status Metrics */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-2 text-center pb-2">
-              <div className="w-full sm:w-auto bg-[#fffbeb] border border-amber-200/90 rounded-2xl py-2 px-3 sm:px-4 shadow-2xs shrink-0">
-                <h4 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-center pb-2">
+              <div className="bg-[#fffbeb] border border-amber-200/90 rounded-2xl py-2 px-2.5 shadow-2xs">
+                <h4 className="text-lg sm:text-xl font-black text-slate-900 leading-tight">
                   {formatNumber(bookingOverview?.totalBookings ?? data?.totalBookings ?? 0)}
                 </h4>
                 <p className="text-[11px] font-bold text-slate-700 mt-0.5 whitespace-nowrap">Total Bookings</p>
               </div>
 
-              {/* Grid for mobile stats, Flex for desktop stats */}
-              <div className="grid grid-cols-3 sm:flex sm:flex-1 w-full sm:w-auto gap-y-3 sm:gap-y-0">
-                <div className="py-1 px-0.5 sm:flex-1">
-                  <h4 className="text-base sm:text-lg font-black text-[#f59e0b] leading-tight">
-                    {formatNumber(bookingOverview?.pending ?? 0)}
-                  </h4>
-                  <p className="text-[11px] font-bold text-slate-700 mt-0.5">Pending</p>
-                </div>
+              <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl py-2 px-2.5 shadow-2xs">
+                <h4 className="text-lg sm:text-xl font-black text-[#f59e0b] leading-tight">
+                  {formatNumber(bookingOverview?.pending ?? 0)}
+                </h4>
+                <p className="text-[11px] font-bold text-slate-700 mt-0.5">Pending</p>
+              </div>
 
-                <div className="py-1 px-0.5 sm:flex-1">
-                  <h4 className="text-base sm:text-lg font-black text-[#16a34a] leading-tight">
-                    {formatNumber(bookingOverview?.accepted ?? 0)}
-                  </h4>
-                  <p className="text-[11px] font-bold text-slate-700 mt-0.5">Accepted</p>
-                </div>
+              <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl py-2 px-2.5 shadow-2xs">
+                <h4 className="text-lg sm:text-xl font-black text-[#16a34a] leading-tight">
+                  {formatNumber(bookingOverview?.accepted ?? 0)}
+                </h4>
+                <p className="text-[11px] font-bold text-slate-700 mt-0.5">Accepted</p>
+              </div>
 
-                <div className="py-1 px-0.5 sm:flex-1">
-                  <h4 className="text-base sm:text-lg font-black text-[#dc2626] leading-tight">
-                    {formatNumber(bookingOverview?.rejected ?? 0)}
-                  </h4>
-                  <p className="text-[11px] font-bold text-slate-700 mt-0.5">Rejected</p>
-                </div>
+              <div className="bg-rose-50/70 border border-rose-200/80 rounded-2xl py-2 px-2.5 shadow-2xs">
+                <h4 className="text-lg sm:text-xl font-black text-[#dc2626] leading-tight">
+                  {formatNumber(bookingOverview?.rejected ?? 0)}
+                </h4>
+                <p className="text-[11px] font-bold text-slate-700 mt-0.5">Rejected</p>
+              </div>
 
-                <div className="w-[1px] h-7 bg-slate-200 shrink-0 self-center hidden sm:block" />
+              <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl py-2 px-2.5 shadow-2xs">
+                <h4 className="text-lg sm:text-xl font-black text-[#16a34a] leading-tight">
+                  {formatNumber(bookingOverview?.confirmed ?? 0)}
+                </h4>
+                <p className="text-[11px] font-bold text-slate-700 mt-0.5">Confirmed</p>
+              </div>
 
-                <div className="py-1 px-0.5 sm:flex-1">
-                  <h4 className="text-base sm:text-lg font-black text-[#16a34a] leading-tight">
-                    {formatNumber(bookingOverview?.confirmed ?? 0)}
-                  </h4>
-                  <p className="text-[11px] font-bold text-slate-700 mt-0.5">Confirmed</p>
-                </div>
-
-                <div className="py-1 px-0.5 sm:flex-1">
-                  <h4 className="text-base sm:text-lg font-black text-[#dc2626] leading-tight">
-                    {formatNumber(bookingOverview?.cancelled ?? 0)}
-                  </h4>
-                  <p className="text-[11px] font-bold text-slate-700 mt-0.5">Cancelled</p>
-                </div>
+              <div className="bg-rose-50/70 border border-rose-200/80 rounded-2xl py-2 px-2.5 shadow-2xs">
+                <h4 className="text-lg sm:text-xl font-black text-[#dc2626] leading-tight">
+                  {formatNumber(bookingOverview?.cancelled ?? 0)}
+                </h4>
+                <p className="text-[11px] font-bold text-slate-700 mt-0.5">Cancelled</p>
               </div>
             </div>
           </div>

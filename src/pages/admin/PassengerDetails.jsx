@@ -20,11 +20,19 @@ import {
   Eye,
   CreditCard,
   Mail,
-  AlertTriangle
+  AlertTriangle,
+  Search,
+  Loader2,
+  X
 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
-import { passengersList, passengerBookingHistory } from '../../data/passengersData';
-import { getUserByIdApi, updateUserStatusApi } from '../../services/user.services';
+import { passengersList } from '../../data/passengersData';
+import {
+  getUserByIdApi,
+  getUserBookingsApi,
+  getUserPaymentsApi,
+  updateUserStatusApi,
+} from '../../services/user.services';
 import Pagination from '../../components/common/Pagination';
 import DetailsHeader from '../../components/common/DetailsHeader';
 
@@ -50,6 +58,30 @@ const formatDisplayDate = (dateStr) => {
   } catch {
     return dateStr;
   }
+};
+
+// Helper to format currency in INR
+const formatINR = (val) =>
+  `₹ ${Number(val ?? 0).toLocaleString('en-IN', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}`;
+
+const getStatusBadgeClass = (status) => {
+  const s = (status || '').toLowerCase();
+  if (s === 'completed' || s === 'paid' || s === 'approved') {
+    return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+  }
+  if (s === 'cancelled' || s === 'failed' || s === 'rejected') {
+    return 'bg-rose-50 text-rose-600 border-rose-200';
+  }
+  if (s === 'active' || s === 'ongoing' || s === 'confirmed' || s === 'booked' || s === 'upcoming') {
+    return 'bg-blue-50 text-blue-700 border-blue-200';
+  }
+  if (s === 'refunded') {
+    return 'bg-purple-50 text-purple-700 border-purple-200';
+  }
+  return 'bg-amber-50 text-amber-700 border-amber-200';
 };
 
 export default function PassengerDetails() {
@@ -153,10 +185,47 @@ export default function PassengerDetails() {
   }, [apiUser, matchedPassenger]);
 
   const [activeTab, setActiveTab] = useState('booking');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [entriesPerPage, setEntriesPerPage] = useState(5);
   const [isBlocked, setIsBlocked] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [selectedBooking, setSelectedBooking] = useState(null);
+
+  // Booking History API state
+  const [bookingPage, setBookingPage] = useState(1);
+  const [bookingLimit, setBookingLimit] = useState(20);
+  const [bookingStatus, setBookingStatus] = useState('all');
+  const [bookingSearchInput, setBookingSearchInput] = useState('');
+  const [bookingSearch, setBookingSearch] = useState('');
+
+  // Payment History API state
+  const [paymentPage, setPaymentPage] = useState(1);
+  const [paymentLimit, setPaymentLimit] = useState(20);
+  const [paymentStatus, setPaymentStatus] = useState('all');
+  const [advancePaymentStatus, setAdvancePaymentStatus] = useState('all');
+  const [paymentMethod, setPaymentMethod] = useState('all');
+  const [paymentSearchInput, setPaymentSearchInput] = useState('');
+  const [paymentSearch, setPaymentSearch] = useState('');
+
+  // 3s debounce for Booking search
+  useEffect(() => {
+    const trimmed = bookingSearchInput.trim();
+    if (trimmed === bookingSearch) return;
+    const timer = setTimeout(() => {
+      setBookingSearch(trimmed);
+      setBookingPage(1);
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [bookingSearchInput, bookingSearch]);
+
+  // 3s debounce for Payment search
+  useEffect(() => {
+    const trimmed = paymentSearchInput.trim();
+    if (trimmed === paymentSearch) return;
+    const timer = setTimeout(() => {
+      setPaymentSearch(trimmed);
+      setPaymentPage(1);
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [paymentSearchInput, paymentSearch]);
 
   useEffect(() => {
     if (passenger?.status) {
@@ -164,26 +233,95 @@ export default function PassengerDetails() {
     }
   }, [passenger?.status]);
 
-  const handleToggleBlock = (blockStatus) => {
-    setIsBlocked(blockStatus);
-    setMenuOpen(false);
-  };
+  // Booking History Query
+  const bookingQueryParams = useMemo(
+    () => ({
+      status: bookingStatus,
+      dateFrom: '',
+      dateTo: '',
+      search: bookingSearch,
+      page: bookingPage,
+      limit: bookingLimit,
+    }),
+    [bookingStatus, bookingSearch, bookingPage, bookingLimit]
+  );
 
-  // Booking history (separate API will be integrated in future)
-  const bookingHistory = useMemo(() => {
-    if (apiUser?.bookingHistory && Array.isArray(apiUser.bookingHistory)) {
-      return apiUser.bookingHistory;
-    }
-    if (matchedPassenger) {
-      return passengerBookingHistory;
-    }
-    return [];
-  }, [apiUser, matchedPassenger]);
+  const {
+    data: bookingsResponse,
+    isLoading: isBookingsLoading,
+  } = useQuery({
+    queryKey: ['admin-user-bookings', id, bookingQueryParams],
+    queryFn: () => getUserBookingsApi(id, bookingQueryParams),
+    enabled: Boolean(id),
+  });
 
-  const paginatedBookings = useMemo(() => {
-    const start = (currentPage - 1) * entriesPerPage;
-    return bookingHistory.slice(start, start + entriesPerPage);
-  }, [bookingHistory, currentPage, entriesPerPage]);
+  // Payment History Query
+  const paymentQueryParams = useMemo(
+    () => ({
+      paymentStatus,
+      advancePaymentStatus,
+      paymentMethod,
+      dateFrom: '',
+      dateTo: '',
+      search: paymentSearch,
+      page: paymentPage,
+      limit: paymentLimit,
+    }),
+    [
+      paymentStatus,
+      advancePaymentStatus,
+      paymentMethod,
+      paymentSearch,
+      paymentPage,
+      paymentLimit,
+    ]
+  );
+
+  const {
+    data: paymentsResponse,
+    isLoading: isPaymentsLoading,
+  } = useQuery({
+    queryKey: ['admin-user-payments', id, paymentQueryParams],
+    queryFn: () => getUserPaymentsApi(id, paymentQueryParams),
+    enabled: Boolean(id) && activeTab === 'payment',
+  });
+
+  const bookingSummary =
+    bookingsResponse?.data?.stats ||
+    bookingsResponse?.data?.summary ||
+    bookingsResponse?.stats ||
+    bookingsResponse?.summary ||
+    null;
+  const bookingsList = useMemo(() => {
+    const raw =
+      bookingsResponse?.data?.bookings ||
+      bookingsResponse?.bookings ||
+      (Array.isArray(bookingsResponse?.data) ? bookingsResponse.data : []);
+    return Array.isArray(raw) ? raw : [];
+  }, [bookingsResponse]);
+  const bookingsTotal =
+    bookingsResponse?.meta?.total ??
+    bookingSummary?.totalBookings ??
+    bookingsList.length;
+
+  const paymentSummary =
+    paymentsResponse?.data?.stats ||
+    paymentsResponse?.data?.summary ||
+    paymentsResponse?.stats ||
+    paymentsResponse?.summary ||
+    null;
+  const paymentsList = useMemo(() => {
+    const raw =
+      paymentsResponse?.data?.payments ||
+      paymentsResponse?.data?.transactions ||
+      paymentsResponse?.payments ||
+      (Array.isArray(paymentsResponse?.data) ? paymentsResponse.data : []);
+    return Array.isArray(raw) ? raw : [];
+  }, [paymentsResponse]);
+  const paymentsTotal =
+    paymentsResponse?.meta?.total ??
+    paymentSummary?.totalTransactions ??
+    paymentsList.length;
 
   // Loading state
   if (isLoading) {
@@ -461,61 +599,171 @@ export default function PassengerDetails() {
         </div>
 
         {/* =========================================================
-            STATS ROW: 4 Summary Cards
+            STATS ROW: 6 Summary Cards (Dynamic per Active Tab)
             ========================================================= */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          {/* 1. Total Bookings */}
-          <div className="bg-[#fffdf0] rounded-2xl py-3 px-3.5 sm:px-4 border border-amber-200/80 shadow-2xs flex items-center gap-3">
-            <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-2xl bg-[#fef3c7] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
-              <img src={totalBookingIcon} alt="Total Bookings" className="w-8 h-8 sm:w-9 sm:h-9 object-contain" />
+        {activeTab === 'booking' ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3">
+            {/* 1. Total Bookings */}
+            <div className="bg-[#fffdf0] rounded-2xl py-2.5 px-3 border border-amber-200/80 shadow-2xs flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#fef3c7] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
+                <img src={totalBookingIcon} alt="Total Bookings" className="w-6 h-6 object-contain" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-slate-700 truncate">Total Bookings</p>
+                <h3 className="text-sm sm:text-base font-extrabold text-black leading-tight mt-0.5 whitespace-nowrap">
+                  {bookingSummary?.totalBookings ?? passenger.totalBookings ?? 0}
+                </h3>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-[13px] font-bold text-black truncate">Total Bookings</p>
-              <h3 className="text-xl sm:text-2xl font-bold text-black leading-tight mt-0.5">
-                {passenger.totalBookings ?? 0}
-              </h3>
-            </div>
-          </div>
 
-          {/* 2. Completed Rides */}
-          <div className="bg-[#f0fdf4] rounded-2xl py-3 px-3.5 sm:px-4 border border-emerald-200/80 shadow-2xs flex items-center gap-3">
-            <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-2xl bg-[#dcfce7] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
-              <img src={completedRidesIcon} alt="Completed Rides" className="w-8 h-8 sm:w-9 sm:h-9 object-contain" />
+            {/* 2. Upcoming Bookings */}
+            <div className="bg-[#eff6ff] rounded-2xl py-2.5 px-3 border border-blue-200/80 shadow-2xs flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#dbeafe] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
+                <Calendar className="w-4.5 h-4.5 text-blue-600" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-slate-700 truncate">Upcoming</p>
+                <h3 className="text-sm sm:text-base font-extrabold text-black leading-tight mt-0.5 whitespace-nowrap">
+                  {bookingSummary?.upcomingBookings ?? 0}
+                </h3>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-[13px] font-bold text-black truncate">Completed Rides</p>
-              <h3 className="text-xl sm:text-2xl font-bold text-black leading-tight mt-0.5">
-                {passenger.completedRides ?? 0}
-              </h3>
-            </div>
-          </div>
 
-          {/* 3. Cancelled Rides */}
-          <div className="bg-[#fff1f2] rounded-2xl py-3 px-3.5 sm:px-4 border border-rose-200/80 shadow-2xs flex items-center gap-3">
-            <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-2xl bg-[#ffe4e6] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
-              <img src={cancelledRidesIcon} alt="Cancelled Rides" className="w-7 h-7 sm:w-8 sm:h-8 object-contain" />
+            {/* 3. Active Bookings */}
+            <div className="bg-[#ecfeff] rounded-2xl py-2.5 px-3 border border-cyan-200/80 shadow-2xs flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#cffafe] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
+                <Car className="w-4.5 h-4.5 text-cyan-700" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-slate-700 truncate">Active</p>
+                <h3 className="text-sm sm:text-base font-extrabold text-black leading-tight mt-0.5 whitespace-nowrap">
+                  {bookingSummary?.activeBookings ?? 0}
+                </h3>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-[13px] font-bold text-black truncate">Cancelled Rides</p>
-              <h3 className="text-xl sm:text-2xl font-bold text-black leading-tight mt-0.5">
-                {passenger.cancelledRides ?? 0}
-              </h3>
-            </div>
-          </div>
 
-          {/* 4. Total Amount Spent */}
-          <div className="bg-[#faf5ff] rounded-2xl py-3 px-3.5 sm:px-4 border border-purple-200/80 shadow-2xs flex items-center gap-3">
-            <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-2xl bg-[#f3e8ff] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
-              <img src={totalAmountIcon} alt="Total Amount Spent" className="w-8 h-8 sm:w-9 sm:h-9 object-contain" />
+            {/* 4. Completed Bookings */}
+            <div className="bg-[#f0fdf4] rounded-2xl py-2.5 px-3 border border-emerald-200/80 shadow-2xs flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#dcfce7] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
+                <img src={completedRidesIcon} alt="Completed" className="w-6 h-6 object-contain" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-slate-700 truncate">Completed</p>
+                <h3 className="text-sm sm:text-base font-extrabold text-black leading-tight mt-0.5 whitespace-nowrap">
+                  {bookingSummary?.completedBookings ?? passenger.completedRides ?? 0}
+                </h3>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-[13px] font-bold text-black truncate">Total Amount Spent</p>
-              <h3 className="text-xl sm:text-2xl font-bold text-black leading-tight mt-0.5">
-                {passenger.totalSpent}
-              </h3>
+
+            {/* 5. Cancelled Bookings */}
+            <div className="bg-[#fff1f2] rounded-2xl py-2.5 px-3 border border-rose-200/80 shadow-2xs flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#ffe4e6] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
+                <img src={cancelledRidesIcon} alt="Cancelled" className="w-5.5 h-5.5 object-contain" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-slate-700 truncate">Cancelled</p>
+                <h3 className="text-sm sm:text-base font-extrabold text-black leading-tight mt-0.5 whitespace-nowrap">
+                  {bookingSummary?.cancelledBookings ?? passenger.cancelledRides ?? 0}
+                </h3>
+              </div>
+            </div>
+
+            {/* 6. Total Amount Spent */}
+            <div className="bg-[#faf5ff] rounded-2xl py-2.5 px-3 border border-purple-200/80 shadow-2xs flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#f3e8ff] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
+                <img src={totalAmountIcon} alt="Total Spent" className="w-6 h-6 object-contain" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-slate-700 truncate">Total Spent</p>
+                <h3 className="text-sm sm:text-base font-extrabold text-black leading-tight mt-0.5 whitespace-nowrap">
+                  {bookingSummary?.totalAmountSpent != null
+                    ? formatINR(bookingSummary.totalAmountSpent)
+                    : passenger.totalSpent}
+                </h3>
+              </div>
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3">
+            {/* 1. Total Transactions */}
+            <div className="bg-[#fffdf0] rounded-2xl py-2.5 px-3 border border-amber-200/80 shadow-2xs flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#fef3c7] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
+                <CreditCard className="w-4.5 h-4.5 text-amber-600" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-slate-700 truncate">Total Txns</p>
+                <h3 className="text-sm sm:text-base font-extrabold text-black leading-tight mt-0.5 whitespace-nowrap">
+                  {paymentSummary?.totalTransactions ?? 0}
+                </h3>
+              </div>
+            </div>
+
+            {/* 2. Total Fare Amount */}
+            <div className="bg-[#eff6ff] rounded-2xl py-2.5 px-3 border border-blue-200/80 shadow-2xs flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#dbeafe] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
+                <Wallet className="w-4.5 h-4.5 text-blue-600" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-slate-700 truncate">Total Fare</p>
+                <h3 className="text-sm sm:text-base font-extrabold text-black leading-tight mt-0.5 whitespace-nowrap">
+                  {formatINR(paymentSummary?.totalFareAmount ?? 0)}
+                </h3>
+              </div>
+            </div>
+
+            {/* 3. Total Advance Paid */}
+            <div className="bg-[#faf5ff] rounded-2xl py-2.5 px-3 border border-purple-200/80 shadow-2xs flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#f3e8ff] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
+                <img src={totalAmountIcon} alt="Advance Paid" className="w-6 h-6 object-contain" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-slate-700 truncate">Advance Paid</p>
+                <h3 className="text-sm sm:text-base font-extrabold text-black leading-tight mt-0.5 whitespace-nowrap">
+                  {formatINR(paymentSummary?.totalAdvancePaid ?? 0)}
+                </h3>
+              </div>
+            </div>
+
+            {/* 4. Total Paid Amount */}
+            <div className="bg-[#f0fdf4] rounded-2xl py-2.5 px-3 border border-emerald-200/80 shadow-2xs flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#dcfce7] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
+                <Check className="w-4.5 h-4.5 text-emerald-600 stroke-[2.5]" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-slate-700 truncate">Total Paid</p>
+                <h3 className="text-sm sm:text-base font-extrabold text-black leading-tight mt-0.5 whitespace-nowrap">
+                  {formatINR(paymentSummary?.totalPaidAmount ?? 0)}
+                </h3>
+              </div>
+            </div>
+
+            {/* 5. Pending Amount */}
+            <div className="bg-[#fff7ed] rounded-2xl py-2.5 px-3 border border-orange-200/80 shadow-2xs flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#ffedd5] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
+                <Clock className="w-4.5 h-4.5 text-orange-600" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-slate-700 truncate">Pending</p>
+                <h3 className="text-sm sm:text-base font-extrabold text-black leading-tight mt-0.5 whitespace-nowrap">
+                  {formatINR(paymentSummary?.pendingAmount ?? 0)}
+                </h3>
+              </div>
+            </div>
+
+            {/* 6. Refunded Amount */}
+            <div className="bg-[#fff1f2] rounded-2xl py-2.5 px-3 border border-rose-200/80 shadow-2xs flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[#ffe4e6] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
+                <XCircle className="w-4.5 h-4.5 text-rose-600" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-slate-700 truncate">Refunded</p>
+                <h3 className="text-sm sm:text-base font-extrabold text-black leading-tight mt-0.5 whitespace-nowrap">
+                  {formatINR(paymentSummary?.refundedAmount ?? 0)}
+                </h3>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* =========================================================
             TABS: Booking History vs Payment History
@@ -545,10 +793,47 @@ export default function PassengerDetails() {
         </div>
 
         {/* =========================================================
-            BOOKING HISTORY DATA TABLE (Matching Exact Columns)
+            BOOKING HISTORY vs PAYMENT HISTORY DATA TABLES
             ========================================================= */}
         {activeTab === 'booking' ? (
-          <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-4">
+          <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-4">
+            {/* Booking Filters */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <input
+                  type="text"
+                  value={bookingSearchInput}
+                  onChange={(e) => setBookingSearchInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      setBookingSearch(bookingSearchInput.trim());
+                      setBookingPage(1);
+                    }
+                  }}
+                  placeholder="Search route, driver or booking..."
+                  className="w-full pl-9.5 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 font-medium"
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <select
+                  value={bookingStatus}
+                  onChange={(e) => {
+                    setBookingStatus(e.target.value);
+                    setBookingPage(1);
+                  }}
+                  className="px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:border-amber-400 cursor-pointer"
+                >
+                  <option value="all">All Status</option>
+                  <option value="upcoming">Upcoming</option>
+                  <option value="active">Active</option>
+                  <option value="completed">Completed</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+            </div>
+
             <div className="overflow-x-auto no-scrollbar">
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead>
@@ -561,58 +846,64 @@ export default function PassengerDetails() {
                     <th className="py-3 px-3">Vehicle</th>
                     <th className="py-3 px-3 text-center">Seats</th>
                     <th className="py-3 px-3">Fare</th>
-                    <th className="py-3 px-3 text-center">Status</th>
-                    <th className="py-3 px-3 rounded-r-xl text-center">Action</th>
+                    <th className="py-3 px-3 rounded-r-xl text-center">Status</th>
                   </tr>
                 </thead>
 
                 <tbody className="divide-y divide-slate-100">
-                  {paginatedBookings.length === 0 ? (
+                  {isBookingsLoading ? (
                     <tr>
-                      <td colSpan={10} className="py-10 text-center text-slate-400 font-bold text-xs sm:text-sm">
+                      <td colSpan={9} className="py-12 text-center text-slate-400 font-bold text-xs sm:text-sm">
+                        <div className="flex items-center justify-center gap-2">
+                          <Loader2 className="w-5 h-5 animate-spin text-amber-500" />
+                          <span>Loading booking history...</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : bookingsList.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="py-10 text-center text-slate-400 font-bold text-xs sm:text-sm">
                         No booking history records found for this passenger.
                       </td>
                     </tr>
                   ) : (
-                    paginatedBookings.map((item, idx) => (
+                    bookingsList.map((item, idx) => (
                       <tr
-                        key={item.id || item.bookingId || idx}
+                        key={item.bookingId || idx}
                         className="hover:bg-slate-50/70 transition-colors text-slate-800"
                       >
-                        {/* # */}
                         <td className="py-3 px-3 font-bold text-slate-500">
-                          {(currentPage - 1) * entriesPerPage + idx + 1}
+                          {(bookingPage - 1) * bookingLimit + idx + 1}
                         </td>
 
-                        {/* Booking ID */}
                         <td className="py-3 px-3 font-bold text-black whitespace-nowrap">
-                          {item.bookingId}
+                          #{item.bookingId}
                         </td>
 
-                        {/* Route */}
                         <td className="py-3 px-3 whitespace-nowrap">
                           <div className="flex items-center gap-1.5 font-bold text-slate-900">
                             <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                            <span>{item.from}</span>
+                            <span className="max-w-[160px] truncate">{item.pickupAddress || '-'}</span>
                             <span className="text-slate-400 font-normal">→</span>
-                            <span>{item.to}</span>
+                            <span className="max-w-[160px] truncate">{item.dropAddress || '-'}</span>
                           </div>
                         </td>
 
-                        {/* Travel Date & Time */}
                         <td className="py-3 px-3 font-medium text-slate-700 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
                             <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                            <span>{item.travelDateTime}</span>
+                            <span>
+                              {formatDisplayDate(item.departureDate || item.departureAt)}
+                              {item.departureTime ? ` • ${String(item.departureTime).slice(0, 5)}` : ''}
+                            </span>
                           </div>
                         </td>
 
-                        {/* Driver: Avatar + Name */}
                         <td className="py-3 px-3 whitespace-nowrap">
                           <div className="flex items-center gap-2">
                             <img
-                              src={item.driverAvatar || amitAvatar}
-                              alt={item.driverName}
+                              src={item.driver?.imageUrl || amitAvatar}
+                              alt={item.driver?.name || 'Driver'}
                               className="w-6 h-6 rounded-full object-cover shrink-0 border border-slate-200"
                               onError={(e) => {
                                 e.currentTarget.onerror = null;
@@ -620,49 +911,32 @@ export default function PassengerDetails() {
                               }}
                             />
                             <span className="font-bold text-black text-xs">
-                              {item.driverName}
+                              {item.driver?.name || '-'}
                             </span>
                           </div>
                         </td>
 
-                        {/* Vehicle Plate with Car Icon */}
                         <td className="py-3 px-3 whitespace-nowrap">
                           <div className="flex items-center gap-1.5 font-bold text-slate-700 text-xs">
                             <Car className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-                            <span>{item.vehiclePlate}</span>
+                            <span>{item.vehicle?.registrationNumber || '-'}</span>
                           </div>
                         </td>
 
-                        {/* Seats */}
                         <td className="py-3 px-3 text-center font-bold text-slate-900">
-                          {item.seats}
+                          {item.seats ?? 0}
                         </td>
 
-                        {/* Fare */}
                         <td className="py-3 px-3 font-bold text-black whitespace-nowrap">
-                          {item.fare}
+                          {formatINR(item.fareAmount ?? 0)}
                         </td>
 
-                        {/* Status */}
                         <td className="py-3 px-3 text-center whitespace-nowrap">
                           <span
-                            className={`inline-block px-3 py-0.5 rounded-full text-xs font-bold border ${item.status === 'Completed'
-                              ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
-                              : 'bg-rose-50 text-rose-600 border-rose-100'
-                              }`}
+                            className={`inline-block px-3 py-0.5 rounded-full text-xs font-bold border capitalize ${getStatusBadgeClass(item.status)}`}
                           >
-                            {item.status}
+                            {item.status || '-'}
                           </span>
-                        </td>
-
-                        {/* Action */}
-                        <td className="py-3 px-3 text-center">
-                          <button
-                            className="p-1.5 hover:bg-slate-100 rounded-full text-slate-600 hover:text-black transition-colors cursor-pointer"
-                            title="View Details"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
                         </td>
                       </tr>
                     ))
@@ -671,32 +945,271 @@ export default function PassengerDetails() {
               </table>
             </div>
 
-            {/* Reusable Pagination Component */}
-            {bookingHistory.length > 0 && (
+            {bookingsTotal > 0 && (
               <Pagination
-                currentPage={currentPage}
-                totalItems={bookingHistory.length}
-                itemsPerPage={entriesPerPage}
-                onPageChange={setCurrentPage}
-                onItemsPerPageChange={setEntriesPerPage}
-                pageSizeOptions={[5, 10, 20]}
+                currentPage={bookingPage}
+                totalItems={bookingsTotal}
+                itemsPerPage={bookingLimit}
+                onPageChange={setBookingPage}
+                onItemsPerPageChange={(limit) => {
+                  setBookingLimit(limit);
+                  setBookingPage(1);
+                }}
+                pageSizeOptions={[5, 10, 20, 50]}
                 itemLabel="bookings"
               />
             )}
           </div>
         ) : (
-          /* Payment History Placeholder Tab */
-          <div className="bg-white rounded-3xl p-10 border border-slate-200/80 shadow-xs text-center space-y-2">
-            <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center mx-auto">
-              <CreditCard className="w-6 h-6 stroke-[2]" />
+          <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-4">
+            {/* Payment Filters */}
+            <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <input
+                  type="text"
+                  value={paymentSearchInput}
+                  onChange={(e) => setPaymentSearchInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      setPaymentSearch(paymentSearchInput.trim());
+                      setPaymentPage(1);
+                    }
+                  }}
+                  placeholder="Search route, driver or order ID..."
+                  className="w-full pl-9.5 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 font-medium"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={paymentStatus}
+                  onChange={(e) => {
+                    setPaymentStatus(e.target.value);
+                    setPaymentPage(1);
+                  }}
+                  className="px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:border-amber-400 cursor-pointer"
+                >
+                  <option value="all">Payment: All</option>
+                  <option value="paid">Paid</option>
+                  <option value="pending">Pending</option>
+                  <option value="failed">Failed</option>
+                  <option value="refunded">Refunded</option>
+                </select>
+
+                <select
+                  value={advancePaymentStatus}
+                  onChange={(e) => {
+                    setAdvancePaymentStatus(e.target.value);
+                    setPaymentPage(1);
+                  }}
+                  className="px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:border-amber-400 cursor-pointer"
+                >
+                  <option value="all">Advance: All</option>
+                  <option value="paid">Advance Paid</option>
+                  <option value="pending">Advance Pending</option>
+                  <option value="failed">Advance Failed</option>
+                </select>
+
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => {
+                    setPaymentMethod(e.target.value);
+                    setPaymentPage(1);
+                  }}
+                  className="px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:border-amber-400 cursor-pointer"
+                >
+                  <option value="all">Method: All</option>
+                  <option value="online">Online</option>
+                  <option value="cash">Cash</option>
+                  <option value="wallet">Wallet</option>
+                </select>
+              </div>
             </div>
-            <h4 className="text-sm font-bold text-slate-800">Payment History</h4>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Payment history records will appear here once the payment history API is integrated.
-            </p>
+
+            <div className="overflow-x-auto no-scrollbar">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead>
+                  <tr className="bg-[#feea98]/60 text-slate-900 font-bold rounded-2xl border-y border-amber-200/60">
+                    <th className="py-3 px-3 rounded-l-xl">#</th>
+                    <th className="py-3 px-3">Booking ID</th>
+                    <th className="py-3 px-3">Route</th>
+                    <th className="py-3 px-3">Driver</th>
+                    <th className="py-3 px-3">Fare Amount</th>
+                    <th className="py-3 px-3">Advance</th>
+                    <th className="py-3 px-3">Remaining</th>
+                    <th className="py-3 px-3 text-center">Payment Status</th>
+                    <th className="py-3 px-3">Method</th>
+                    <th className="py-3 px-3 rounded-r-xl">Date</th>
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-slate-100">
+                  {isPaymentsLoading ? (
+                    <tr>
+                      <td colSpan={10} className="py-12 text-center text-slate-400 font-bold text-xs sm:text-sm">
+                        <div className="flex items-center justify-center gap-2">
+                          <Loader2 className="w-5 h-5 animate-spin text-amber-500" />
+                          <span>Loading payment history...</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : paymentsList.length === 0 ? (
+                    <tr>
+                      <td colSpan={10} className="py-10 text-center text-slate-400 font-bold text-xs sm:text-sm">
+                        No payment history records found for this passenger.
+                      </td>
+                    </tr>
+                  ) : (
+                    paymentsList.map((item, idx) => (
+                      <tr
+                        key={`${item.bookingId}-${idx}`}
+                        className="hover:bg-slate-50/70 transition-colors text-slate-800"
+                      >
+                        <td className="py-3 px-3 font-bold text-slate-500">
+                          {(paymentPage - 1) * paymentLimit + idx + 1}
+                        </td>
+
+                        <td className="py-3 px-3 font-bold text-black whitespace-nowrap">
+                          #{item.bookingId}
+                        </td>
+
+                        <td className="py-3 px-3 font-semibold text-slate-900 whitespace-nowrap max-w-[220px] truncate">
+                          {item.route || '-'}
+                        </td>
+
+                        <td className="py-3 px-3 font-bold text-slate-800 whitespace-nowrap">
+                          {item.driverName || '-'}
+                        </td>
+
+                        <td className="py-3 px-3 font-bold text-black whitespace-nowrap">
+                          {formatINR(item.amount ?? 0)}
+                        </td>
+
+                        <td className="py-3 px-3 font-bold text-slate-900 whitespace-nowrap">
+                          {formatINR(item.advanceAmount ?? 0)}
+                        </td>
+
+                        <td className="py-3 px-3 font-bold text-slate-700 whitespace-nowrap">
+                          {formatINR(item.remainingFare ?? 0)}
+                        </td>
+
+                        <td className="py-3 px-3 text-center whitespace-nowrap">
+                          <span
+                            className={`inline-block px-3 py-0.5 rounded-full text-xs font-bold border capitalize ${getStatusBadgeClass(item.paymentStatus)}`}
+                          >
+                            {item.paymentStatus || '-'}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-3 text-xs font-medium text-slate-600 whitespace-nowrap capitalize">
+                          {item.paymentMethod || '-'}
+                        </td>
+
+                        <td className="py-3 px-3 text-xs font-medium text-slate-700 whitespace-nowrap">
+                          {formatDisplayDate(item.paidAt || item.createdAt)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {paymentsTotal > 0 && (
+              <Pagination
+                currentPage={paymentPage}
+                totalItems={paymentsTotal}
+                itemsPerPage={paymentLimit}
+                onPageChange={setPaymentPage}
+                onItemsPerPageChange={(limit) => {
+                  setPaymentLimit(limit);
+                  setPaymentPage(1);
+                }}
+                pageSizeOptions={[5, 10, 20, 50]}
+                itemLabel="payments"
+              />
+            )}
           </div>
         )}
       </div>
+
+      {/* Booking Detail Modal */}
+      {selectedBooking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-100 relative space-y-4 max-h-[90vh] overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => setSelectedBooking(null)}
+              className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-800 rounded-full hover:bg-slate-100 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div>
+              <h3 className="text-lg font-black text-slate-900">
+                Booking #{selectedBooking.bookingId}
+              </h3>
+              <p className="text-xs font-semibold text-slate-500 mt-0.5">
+                Trip #{selectedBooking.tripId} • {selectedBooking.distanceKm ?? 0} km • {selectedBooking.seats ?? 0} seat(s)
+              </p>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 text-xs">
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500 font-semibold">Pickup:</span>
+                <span className="font-bold text-slate-900 text-right">{selectedBooking.pickupAddress || '-'}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500 font-semibold">Drop:</span>
+                <span className="font-bold text-slate-900 text-right">{selectedBooking.dropAddress || '-'}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500 font-semibold">Status:</span>
+                <span className="font-bold capitalize text-slate-900">{selectedBooking.status || '-'}</span>
+              </div>
+              {selectedBooking.cancelledBy && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 font-semibold">Cancelled By:</span>
+                  <span className="font-bold capitalize text-rose-600">{selectedBooking.cancelledBy}</span>
+                </div>
+              )}
+            </div>
+
+            {Array.isArray(selectedBooking.selectedSeats) && selectedBooking.selectedSeats.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold text-slate-700">Selected Seats</p>
+                <div className="space-y-1">
+                  {selectedBooking.selectedSeats.map((seat, i) => (
+                    <div key={i} className="flex items-center justify-between text-xs p-2 rounded-xl bg-amber-50/50 border border-amber-100">
+                      <span className="font-bold text-slate-800">{seat.seatName || seat.seatNumber}</span>
+                      <span className="font-bold text-slate-900">{formatINR(seat.fareAmount ?? 0)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {selectedBooking.payment && (
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 text-xs">
+                <p className="font-bold text-slate-800 mb-1">Payment Breakdown</p>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Total Fare:</span>
+                  <span className="font-bold text-slate-900">{formatINR(selectedBooking.payment.amount ?? 0)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Advance ({selectedBooking.payment.advancePaymentStatus || '-'}):</span>
+                  <span className="font-bold text-slate-900">{formatINR(selectedBooking.payment.advanceAmount ?? 0)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Remaining Fare:</span>
+                  <span className="font-bold text-slate-900">{formatINR(selectedBooking.payment.remainingFare ?? 0)}</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

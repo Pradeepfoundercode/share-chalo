@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -30,20 +30,78 @@ export default function Vehicles() {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [usageTypeFilter, setUsageTypeFilter] = useState('Usage Type');
+  const [statusFilter, setStatusFilter] = useState('All Status');
 
   const [usageTypeOpen, setUsageTypeOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [entriesPerPage, setEntriesPerPage] = useState(20);
 
+  // Applied filter state
+  const [appliedFilters, setAppliedFilters] = useState({
+    search: '',
+    usageType: 'Usage Type',
+    status: 'All Status',
+  });
+
+  // Debounce search input (3s) so API triggers automatically without clicking Apply
+  useEffect(() => {
+    const trimmed = searchTerm.trim();
+    if (trimmed === appliedFilters.search.trim()) return;
+
+    const timer = setTimeout(() => {
+      setAppliedFilters((prev) => ({
+        ...prev,
+        search: trimmed,
+      }));
+      setCurrentPage(1);
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [searchTerm, appliedFilters.search]);
+
+  // Build server-side query params
+  const queryParams = useMemo(() => {
+    const categoryMap = {
+      'Usage Type': '',
+      Commercial: 'commercial',
+      Private: 'private',
+      'Rent A Driver': 'rent_a_driver',
+    };
+    const statusMap = {
+      'All Status': 'all',
+      Approved: 'approved',
+      Pending: 'pending',
+      Rejected: 'rejected',
+      'Not Submitted': 'not_submitted',
+    };
+    const mappedStatus = statusMap[appliedFilters.status] ?? 'all';
+
+    return {
+      category: categoryMap[appliedFilters.usageType] ?? '',
+      status: mappedStatus,
+      approvalStatus: 'all',
+      brandId: '',
+      typeId: '',
+      modelId: '',
+      colorId: '',
+      driverId: '',
+      minSeats: '',
+      maxSeats: '',
+      city: '',
+      dateFrom: '',
+      dateTo: '',
+      search: appliedFilters.search.trim(),
+      page: currentPage,
+      limit: entriesPerPage,
+    };
+  }, [appliedFilters, currentPage, entriesPerPage]);
+
   // Fetch Vehicles API
   const { data: vehiclesResponse, isLoading } = useQuery({
-    queryKey: ['admin-vehicles', currentPage, entriesPerPage],
-    queryFn: () =>
-      getVehiclesApi({
-        page: currentPage,
-        limit: entriesPerPage,
-      }),
+    queryKey: ['admin-vehicles', queryParams],
+    queryFn: () => getVehiclesApi(queryParams),
   });
 
   // Extract raw vehicles array safely
@@ -156,16 +214,11 @@ export default function Vehicles() {
     });
   }, [rawVehicles]);
 
-  // Applied filter state (only triggers when "Apply" is clicked)
-  const [appliedFilters, setAppliedFilters] = useState({
-    search: '',
-    usageType: 'Usage Type',
-  });
-
   const handleApplyFilters = () => {
     setAppliedFilters({
-      search: searchTerm,
+      search: searchTerm.trim(),
       usageType: usageTypeFilter,
+      status: statusFilter,
     });
     setCurrentPage(1);
   };
@@ -174,34 +227,23 @@ export default function Vehicles() {
   const handleReset = () => {
     setSearchTerm('');
     setUsageTypeFilter('Usage Type');
+    setStatusFilter('All Status');
     setAppliedFilters({
       search: '',
       usageType: 'Usage Type',
+      status: 'All Status',
     });
     setCurrentPage(1);
   };
 
-  // Filter logic (using appliedFilters, sorted ascending by vehicleId)
+  // Server-side API handles filtering; sort ascending by vehicleId
   const filteredVehicles = useMemo(() => {
-    return mappedVehicles
-      .filter((v) => {
-        const matchesSearch =
-          !appliedFilters.search ||
-          (v.vehicleNumber && v.vehicleNumber.toLowerCase().includes(appliedFilters.search.toLowerCase())) ||
-          (v.driverName && v.driverName.toLowerCase().includes(appliedFilters.search.toLowerCase()));
-
-        const matchesUsageType =
-          appliedFilters.usageType === 'Usage Type' ||
-          v.usageType?.toLowerCase() === appliedFilters.usageType.toLowerCase();
-
-        return matchesSearch && matchesUsageType;
-      })
-      .sort((a, b) => {
-        const idA = Number(a.vehicleId ?? a.id ?? 0);
-        const idB = Number(b.vehicleId ?? b.id ?? 0);
-        return idA - idB;
-      });
-  }, [mappedVehicles, appliedFilters]);
+    return [...mappedVehicles].sort((a, b) => {
+      const idA = Number(a.vehicleId ?? a.id ?? 0);
+      const idB = Number(b.vehicleId ?? b.id ?? 0);
+      return idA - idB;
+    });
+  }, [mappedVehicles]);
 
   // Stats
   const stats = vehiclesResponse?.data?.stats || vehiclesResponse?.stats || vehiclesResponse?.data?.summary;
@@ -302,8 +344,54 @@ export default function Vehicles() {
 
         {/* Right: Dropdowns Group & Reset */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5 sm:gap-2 w-full lg:w-auto">
+          {/* Status Filter */}
+          <div className="relative w-full sm:w-38">
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Status
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setStatusOpen(!statusOpen);
+                setUsageTypeOpen(false);
+              }}
+              className="w-full flex items-center justify-between px-3.5 py-2 text-sm font-semibold rounded-xl border border-gray-200 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer shadow-2xs transition-colors"
+            >
+              <span className="truncate">{statusFilter}</span>
+              <ChevronDown
+                className={`w-4 h-4 text-slate-400 transition-transform ${
+                  statusOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+            {statusOpen && (
+              <div className="absolute left-0 right-0 sm:right-auto mt-1.5 sm:w-44 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-40 space-y-0.5 animate-in fade-in zoom-in-95">
+                {['All Status', 'Approved', 'Pending', 'Rejected', 'Not Submitted'].map((st) => {
+                  const isSelected = statusFilter === st;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter(st);
+                        setStatusOpen(false);
+                      }}
+                      className={`w-full text-left px-3 py-2 rounded-xl text-[13px] font-semibold transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#fed011] text-black shadow-2xs'
+                          : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* Usage Type Filter */}
-          <div className="relative w-full sm:w-40">
+          <div className="relative w-full sm:w-42">
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Usage Type
             </label>
@@ -311,6 +399,7 @@ export default function Vehicles() {
               type="button"
               onClick={() => {
                 setUsageTypeOpen(!usageTypeOpen);
+                setStatusOpen(false);
               }}
               className="w-full flex items-center justify-between px-3.5 py-2 text-sm font-semibold rounded-xl border border-gray-200 bg-white text-slate-800 hover:bg-slate-50 cursor-pointer shadow-2xs transition-colors"
             >
@@ -323,7 +412,7 @@ export default function Vehicles() {
             </button>
             {usageTypeOpen && (
               <div className="absolute left-0 right-0 sm:right-auto mt-1.5 sm:w-44 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-40 space-y-0.5 animate-in fade-in zoom-in-95">
-                {['Usage Type', 'Commercial', 'Private'].map((usage) => {
+                {['Usage Type', 'Commercial', 'Private', 'Rent A Driver'].map((usage) => {
                   const isSelected = usageTypeFilter === usage;
                   return (
                     <button
@@ -348,7 +437,7 @@ export default function Vehicles() {
           </div>
 
           {/* Reset Action Button */}
-          {(searchTerm || usageTypeFilter !== 'Usage Type') && (
+          {(searchTerm || usageTypeFilter !== 'Usage Type' || statusFilter !== 'All Status') && (
             <button
               type="button"
               onClick={handleReset}

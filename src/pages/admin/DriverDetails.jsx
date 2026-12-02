@@ -514,8 +514,8 @@ export default function DriverDetails() {
             : 'bg-white text-slate-700 hover:bg-slate-50 font-bold'
             }`}
         >
-          <img src={vehicleBusTabIcon} alt="Vehicle & Bus Details" className="w-6 h-6 object-contain shrink-0" />
-          <span>Vehicle &amp; Bus Details</span>
+          <img src={vehicleBusTabIcon} alt="Vehicle Details" className="w-6 h-6 object-contain shrink-0" />
+          <span>Vehicle Details</span>
         </button>
 
         <button

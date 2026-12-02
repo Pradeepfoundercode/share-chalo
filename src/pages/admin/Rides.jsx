@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -19,9 +19,7 @@ import {
   Filter,
   RotateCcw
 } from 'lucide-react';
-import { ridesStats, ridesList } from '../../data/ridesData';
 import { getTripsApi } from '../../services/trip.services';
-import { getVehicleTypesApi } from '../../services/vehicleMaster.services';
 import Pagination from '../../components/common/Pagination';
 import StatsCards from '../../components/common/StatsCards';
 
@@ -91,7 +89,7 @@ export default function Rides() {
 
   const handleApplyFilters = () => {
     setAppliedFilters({
-      search: searchTerm,
+      search: searchTerm.trim(),
       status: statusFilter,
       vehicleType: vehicleTypeFilter,
       startDate: startDate,
@@ -100,24 +98,25 @@ export default function Rides() {
     setCurrentPage(1);
   };
 
-  // GET VEHICLE TYPES API (FOR DROPDOWN)
-  const { data: vehicleTypesResponse } = useQuery({
-    queryKey: ['vehicle-types', 1, 100],
-    queryFn: () =>
-      getVehicleTypesApi({
-        page: 1,
-        limit: 100,
-      }),
-  });
+  // Debounce search input (3s) so API triggers automatically without clicking Apply
+  useEffect(() => {
+    const trimmed = searchTerm.trim();
+    if (trimmed === appliedFilters.search.trim()) return;
 
-  const vehicleTypeOptions = useMemo(() => {
-    const apiTypes = (vehicleTypesResponse?.data || []).map((vt) => vt.name);
-    const defaults = ['Private', 'Commercial', 'Bus'];
-    const merged = Array.from(new Set([...defaults, ...apiTypes]));
-    return ['All Vehicles', ...merged];
-  }, [vehicleTypesResponse]);
+    const timer = setTimeout(() => {
+      setAppliedFilters((prev) => ({
+        ...prev,
+        search: trimmed,
+      }));
+      setCurrentPage(1);
+    }, 3000);
 
-  const statusOptions = ['All Status', 'Published', 'Completed', 'In Process'];
+    return () => clearTimeout(timer);
+  }, [searchTerm, appliedFilters.search]);
+
+  const vehicleTypeOptions = ['All Vehicles', 'Commercial', 'Private', 'Rent A Driver'];
+
+  const statusOptions = ['All Status', 'Upcoming', 'Ongoing', 'Completed', 'Cancelled'];
 
   // Calendar UI state for interactive date picker
   const [calendarViewDate, setCalendarViewDate] = useState(new Date(2026, 10, 1));
@@ -125,16 +124,42 @@ export default function Rides() {
   const [tempEnd, setTempEnd] = useState('');
 
   const [currentPage, setCurrentPage] = useState(1);
-  const [entriesPerPage, setEntriesPerPage] = useState(10);
+  const [entriesPerPage, setEntriesPerPage] = useState(20);
+
+  // Build server-side query params
+  const queryParams = useMemo(() => {
+    const filterMap = {
+      'All Status': 'all',
+      Upcoming: 'upcoming',
+      Ongoing: 'ongoing',
+      Completed: 'completed',
+      Cancelled: 'cancelled',
+    };
+
+    const categoryMap = {
+      'All Vehicles': 'all',
+      Commercial: 'commercial',
+      Private: 'private',
+      'Rent A Driver': 'rent_a_driver',
+    };
+
+    return {
+      filter: filterMap[appliedFilters.status] ?? 'all',
+      vehicleCategory: categoryMap[appliedFilters.vehicleType] ?? 'all',
+      vehicleTypeId: '',
+      driverId: '',
+      dateFrom: appliedFilters.startDate || '',
+      dateTo: appliedFilters.endDate || '',
+      search: appliedFilters.search.trim(),
+      page: currentPage,
+      limit: entriesPerPage,
+    };
+  }, [appliedFilters, currentPage, entriesPerPage]);
 
   // Fetch Trips using TanStack Query
   const { data: tripsResponse } = useQuery({
-    queryKey: ['admin-trips', currentPage, entriesPerPage],
-    queryFn: () =>
-      getTripsApi({
-        page: currentPage,
-        limit: entriesPerPage,
-      }),
+    queryKey: ['admin-trips', queryParams],
+    queryFn: () => getTripsApi(queryParams),
   });
 
   // Extract raw trips array safely and sort ascending by rideId (1, 2, 3...)
@@ -203,12 +228,19 @@ export default function Rides() {
     return [];
   }, [rawTrips, tripsResponse]);
 
-  // Stats cards configuration (using default image counts as requested since API does not return stats)
+  // Stats cards configuration from API stats/summary
+  const apiStats =
+    tripsResponse?.stats ||
+    tripsResponse?.summary ||
+    tripsResponse?.data?.stats ||
+    tripsResponse?.data?.summary ||
+    null;
+
   const ridesStatsConfig = [
     {
       id: 1,
       label: 'Total Rides',
-      value: ridesStats.totalRides,
+      value: apiStats?.totalRides ?? 0,
       image: totalRidesIcon,
       cardColor: 'bg-[#fffbeb] border-amber-200/80',
       iconBg: 'bg-amber-200/80',
@@ -220,7 +252,7 @@ export default function Rides() {
     {
       id: 2,
       label: 'Upcoming',
-      value: ridesStats.upcoming,
+      value: apiStats?.upcomingRides ?? 0,
       image: upcomingRidesIcon,
       cardColor: 'bg-[#f0fdf4] border-emerald-200/80',
       iconBg: 'bg-emerald-100',
@@ -232,7 +264,7 @@ export default function Rides() {
     {
       id: 3,
       label: 'Ongoing',
-      value: ridesStats.ongoing,
+      value: apiStats?.ongoingRides ?? apiStats?.activeRides ?? 0,
       image: ongoingRidesIcon,
       cardColor: 'bg-[#eff6ff] border-blue-200/80',
       iconBg: 'bg-blue-100',
@@ -244,7 +276,7 @@ export default function Rides() {
     {
       id: 4,
       label: 'Completed',
-      value: ridesStats.completed,
+      value: apiStats?.completedRides ?? 0,
       image: completedRidesIcon,
       cardColor: 'bg-[#f0fdf4] border-emerald-200/80',
       iconBg: 'bg-emerald-100',
@@ -256,7 +288,7 @@ export default function Rides() {
     {
       id: 5,
       label: 'Cancelled',
-      value: ridesStats.cancelled,
+      value: apiStats?.cancelledRides ?? 0,
       image: cancelledRidesIcon,
       cardColor: 'bg-[#fef2f2] border-rose-200/80',
       iconBg: 'bg-rose-100',
@@ -267,73 +299,8 @@ export default function Rides() {
     },
   ];
 
-  // Filtering (using appliedFilters)
-  const filteredRides = useMemo(() => {
-    return rides.filter((ride) => {
-      // Search filter (applied)
-      const term = appliedFilters.search.toLowerCase();
-      const matchesSearch =
-        !appliedFilters.search ||
-        ride.rideId.toLowerCase().includes(term) ||
-        ride.driverName.toLowerCase().includes(term) ||
-        ride.vehicleNumber.toLowerCase().includes(term) ||
-        ride.from.toLowerCase().includes(term) ||
-        ride.to.toLowerCase().includes(term);
-
-      // Status dropdown (applied)
-      let matchesStatus = true;
-      if (appliedFilters.status !== 'All Status') {
-        const filterLower = appliedFilters.status.toLowerCase();
-        const rideStatusLower = (ride.status || '').toLowerCase();
-        const rawStatusLower = (ride.rawStatus || '').toLowerCase();
-
-        if (filterLower.includes('process') || filterLower.includes('progress')) {
-          matchesStatus =
-            rideStatusLower.includes('process') ||
-            rideStatusLower.includes('progress') ||
-            rideStatusLower.includes('ongoing') ||
-            rawStatusLower.includes('process') ||
-            rawStatusLower.includes('progress') ||
-            rawStatusLower.includes('ongoing');
-        } else {
-          matchesStatus =
-            rideStatusLower === filterLower ||
-            rawStatusLower === filterLower ||
-            rideStatusLower.includes(filterLower) ||
-            rawStatusLower.includes(filterLower);
-        }
-      }
-
-      // Vehicle Type dropdown (applied)
-      let matchesVehicleType = true;
-      if (appliedFilters.vehicleType !== 'All Vehicles') {
-        const filterV = appliedFilters.vehicleType.toLowerCase();
-        const rideV = (ride.vehicleType || '').toLowerCase();
-        const rideU = (ride.usageType || '').toLowerCase();
-        matchesVehicleType = rideV === filterV || rideU === filterV || rideV.includes(filterV);
-      }
-
-      // Date range filter (applied)
-      let matchesDate = true;
-      if (appliedFilters.startDate || appliedFilters.endDate) {
-        const rideDateObj = new Date(ride.rawDateTime || ride.date);
-        if (!isNaN(rideDateObj.getTime())) {
-          if (appliedFilters.startDate) {
-            const startObj = new Date(appliedFilters.startDate);
-            startObj.setHours(0, 0, 0, 0);
-            if (rideDateObj < startObj) matchesDate = false;
-          }
-          if (appliedFilters.endDate) {
-            const endObj = new Date(appliedFilters.endDate);
-            endObj.setHours(23, 59, 59, 999);
-            if (rideDateObj > endObj) matchesDate = false;
-          }
-        }
-      }
-
-      return matchesSearch && matchesStatus && matchesVehicleType && matchesDate;
-    });
-  }, [rides, appliedFilters]);
+  // Server-side API handles search, filter, vehicleCategory, and date filtering
+  const filteredRides = rides;
 
   const handleReset = () => {
     setSearchTerm('');
@@ -875,8 +842,11 @@ export default function Rides() {
           totalItems={tripsResponse?.meta?.total ?? filteredRides.length}
           itemsPerPage={entriesPerPage}
           onPageChange={setCurrentPage}
-          onItemsPerPageChange={setEntriesPerPage}
-          pageSizeOptions={[5, 10, 25, 50]}
+          onItemsPerPageChange={(limit) => {
+            setEntriesPerPage(limit);
+            setCurrentPage(1);
+          }}
+          pageSizeOptions={[5, 10, 20, 50]}
           itemLabel="rides"
         />
       </div>

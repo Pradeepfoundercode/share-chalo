@@ -5,8 +5,22 @@ import API from "./api";
 // ==========================================
 
 // GET Notifications list
-export const getNotificationsApi = async (params) => {
-  const { data } = await API.get("/admins/notifications", { params });
+export const getNotificationsApi = async ({
+  target = "all",
+  status = "all",
+  search = "",
+  page = 1,
+  limit = 20,
+} = {}) => {
+  const { data } = await API.get("/admins/notifications", {
+    params: {
+      target,
+      status,
+      search,
+      page,
+      limit,
+    },
+  });
   return data;
 };
 

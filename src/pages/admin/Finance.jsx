@@ -1,13 +1,12 @@
 import React, { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Calendar,
-  ChevronDown,
   ChevronRight,
   Check,
   Clock,
   Loader2
 } from 'lucide-react';
+import DateFilterPills from '../../components/common/DateFilterPills';
 import {
   getFinanceOverviewApi,
   getFinanceTransactionsApi
@@ -93,13 +92,30 @@ const TrendingUpIcon = ({ className = 'w-4 h-4' }) => (
 
 export default function Finance() {
   const [activeTab, setActiveTab] = useState('Overview');
-  const [dateRange, setDateRange] = useState('01 Nov 2026 – 05 Nov 2026');
-  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [dateRange, setDateRange] = useState('Today');
+  const [customRange, setCustomRange] = useState({ dateFrom: '', dateTo: '' });
+
+  const queryParams = useMemo(() => {
+    if (dateRange === 'Custom Range' && customRange.dateFrom && customRange.dateTo) {
+      return {
+        dateFrom: customRange.dateFrom,
+        dateTo: customRange.dateTo,
+      };
+    }
+    const timeframeMap = {
+      Today: 'today',
+      'This Week': 'this_week',
+      'This Month': 'this_month',
+    };
+    return {
+      timeframe: timeframeMap[dateRange] || 'today',
+    };
+  }, [dateRange, customRange]);
 
   // Fetch Finance Overview API
   const { data: financeResponse, isLoading } = useQuery({
-    queryKey: ['admin-finance-overview'],
-    queryFn: () => getFinanceOverviewApi(),
+    queryKey: ['admin-finance-overview', queryParams],
+    queryFn: () => getFinanceOverviewApi(queryParams),
   });
 
   // Fetch Recent Transactions (?page=1&limit=20)
@@ -359,16 +375,6 @@ export default function Finance() {
     { id: 'Overview', label: 'Overview', icon: WalletIcon },
   ];
 
-  const dateOptions = [
-    'Today',
-    'Yesterday',
-    'Last 7 Days',
-    '01 Nov 2026 – 05 Nov 2026',
-    'This Month',
-    'Last Month',
-    'Custom Range'
-  ];
-
   // Helper for Status Badge
   const renderStatusBadge = (status, showIcon = true) => {
     if (!status) {
@@ -479,38 +485,14 @@ export default function Finance() {
           )}
         </div>
 
-        {/* Overview Date Range Picker Dropdown */}
-        <div className="relative">
-          <button
-            onClick={() => setDatePickerOpen(!datePickerOpen)}
-            className="bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-800 shadow-2xs hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
-          >
-            <Calendar className="w-4 h-4 text-slate-600" />
-            <span>{dateRange}</span>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-600" />
-          </button>
-
-          {datePickerOpen && (
-            <div className="absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-30 space-y-1">
-              {dateOptions.map((opt) => (
-                <button
-                  key={opt}
-                  onClick={() => {
-                    setDateRange(opt);
-                    setDatePickerOpen(false);
-                  }}
-                  className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                    dateRange === opt
-                      ? 'bg-amber-100/70 text-amber-900'
-                      : 'text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  {opt}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        {/* Filter Buttons (Dashboard Style with Finance Active Color) */}
+        <DateFilterPills
+          value={dateRange}
+          customRange={customRange}
+          onChange={setDateRange}
+          onCustomRangeChange={setCustomRange}
+          variant="amber"
+        />
       </div>
 
       {/* =========================================================
@@ -991,8 +973,8 @@ export default function Finance() {
                     </div>
                   </div>
 
-                  {/* Item 4: Last Settlement - Soft Rose Background Banner matching screenshot */}
-                  <div className="flex items-center justify-between py-3 px-3 bg-[#fff1f2] hover:bg-rose-100/60 rounded-2xl transition-colors cursor-pointer mt-1">
+                  {/* Item 4: Last Settlement */}
+                  <div className="flex items-center justify-between py-3 px-1.5 hover:bg-slate-50/70 rounded-xl transition-colors cursor-pointer">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl bg-rose-100/90 text-rose-600 flex items-center justify-center shrink-0 shadow-2xs">
                         <ReceiptIcon className="w-5 h-5 text-rose-600" />

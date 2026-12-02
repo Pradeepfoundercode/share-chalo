@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Calendar,
   Download,
   ChevronDown,
   FileText
 } from 'lucide-react';
+import DateFilterPills from '../../components/common/DateFilterPills';
 import {
   analyticsSummary,
   rideTrendDaily,
@@ -37,6 +37,8 @@ export default function ReportsAnalytics() {
   const [activeTab, setActiveTab] = useState('Overview');
   const [trendRange, setTrendRange] = useState('Daily');
   const [exportOpen, setExportOpen] = useState(false);
+  const [dateRange, setDateRange] = useState('Today');
+  const [customRange, setCustomRange] = useState({ dateFrom: '', dateTo: '' });
 
   // Tabs across the top (Overview only)
   const tabs = [
@@ -98,9 +100,7 @@ export default function ReportsAnalytics() {
                   src={tab.iconSrc}
                   alt={tab.label}
                   className={`w-4 h-4 object-contain shrink-0 ${
-                    isActive && (tab.id === 'Overview' || tab.id === 'Financial Reports')
-                      ? 'brightness-0 invert'
-                      : ''
+                    isActive ? 'brightness-0 invert' : ''
                   }`}
                 />
                 <span>{tab.label}</span>
@@ -109,19 +109,15 @@ export default function ReportsAnalytics() {
           })}
         </div>
 
-        {/* Right Date Filter + Green Export Dropdown */}
-        <div className="flex items-center gap-2.5 shrink-0 self-end xl:self-auto">
-          {/* Date Picker Button */}
-          <div className="relative">
-            <button
-              type="button"
-              className="h-10 px-3 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-bold text-slate-800 shadow-2xs hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
-            >
-              <Calendar className="w-4 h-4 text-slate-500" />
-              <span>01 Nov 2026 – 02 Nov 2026</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
-            </button>
-          </div>
+        {/* Right Date Filter Pills + Green Export Dropdown */}
+        <div className="flex items-center gap-2 flex-wrap shrink-0 self-end xl:self-auto">
+          <DateFilterPills
+            value={dateRange}
+            customRange={customRange}
+            onChange={setDateRange}
+            onCustomRangeChange={setCustomRange}
+            variant="emerald"
+          />
 
           {/* Export Button */}
           <div className="relative">

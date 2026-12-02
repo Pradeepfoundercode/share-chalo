@@ -169,10 +169,10 @@ export default function Header({ toggleSidebar, isSidebarOpen }) {
         <div className="hidden md:block">
           <h1 className="text-base sm:text-lg md:text-2xl font-extrabold flex items-center gap-2 leading-tight truncate">
             {pageInfo.title}
-          </h1>
+          </h1> 
           <p className="text-xs sm:text-sm block mt-0.5 font-normal text-slate-500 truncate">
             {pageInfo.subtitle}
-          </p>
+          </p>  
         </div>
 
         {/* Mobile/Small Device Search Bar (Replaces Welcome Message on Mobile) */}

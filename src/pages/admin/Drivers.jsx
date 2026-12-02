@@ -28,7 +28,6 @@ import driversIcon from '../../assets/common/Group (1).svg';
 import Pagination from '../../components/common/Pagination';
 import StatsCards from '../../components/common/StatsCards';
 import { getDriversApi } from '../../services/driver.services';
-import { getVehicleTypesApi } from '../../services/vehicleMaster.services';
 
 export default function Drivers() {
   const navigate = useNavigate();
@@ -55,7 +54,7 @@ export default function Drivers() {
 
   const handleApplyFilters = () => {
     setAppliedFilters({
-      search: searchTerm,
+      search: searchTerm.trim(),
       status: statusFilter,
       vehicle: vehicleFilter,
       startDate: startDate,
@@ -63,6 +62,22 @@ export default function Drivers() {
     });
     setCurrentPage(1);
   };
+
+  // Debounce search input (3s) so API triggers automatically without clicking Apply
+  useEffect(() => {
+    const trimmed = searchTerm.trim();
+    if (trimmed === appliedFilters.search.trim()) return;
+
+    const timer = setTimeout(() => {
+      setAppliedFilters((prev) => ({
+        ...prev,
+        search: trimmed,
+      }));
+      setCurrentPage(1);
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [searchTerm, appliedFilters.search]);
 
   // Calendar UI state for custom interactive picker
   const [calendarViewDate, setCalendarViewDate] = useState(new Date(2026, 10, 1));
@@ -79,96 +94,61 @@ export default function Drivers() {
   }, [currentPage]);
 
   // ========================================
-  // GET DRIVERS API (Page & Limit only)
+  // GET DRIVERS API (Server-side Filters + Pagination)
   // ========================================
+  const queryParams = useMemo(() => {
+    const mappedStatus =
+      appliedFilters.status === 'All Status'
+        ? 'all'
+        : appliedFilters.status.toLowerCase();
+
+    const mappedVehicleCategory =
+      appliedFilters.vehicle === 'All Vehicles'
+        ? ''
+        : appliedFilters.vehicle.toLowerCase();
+
+    return {
+      status: mappedStatus,
+      accountStatus: 'all',
+      vehicleCategory: mappedVehicleCategory,
+      vehicleTypeId: '',
+      profileStatus: 'all',
+      kycStatus: 'all',
+      vehicleStatus: 'all',
+      isOnline: 'all',
+      city: '',
+      dateFrom: appliedFilters.startDate || '',
+      dateTo: appliedFilters.endDate || '',
+      search: appliedFilters.search.trim(),
+      page: currentPage,
+      limit: entriesPerPage,
+    };
+  }, [appliedFilters, currentPage, entriesPerPage]);
+
   const {
     data: driversResponse,
     isLoading,
     isError,
     error,
   } = useQuery({
-    queryKey: ['drivers', currentPage, entriesPerPage],
-    queryFn: () =>
-      getDriversApi({
-        page: currentPage,
-        limit: entriesPerPage,
-      }),
+    queryKey: ['drivers', queryParams],
+    queryFn: () => getDriversApi(queryParams),
   });
 
-  // ========================================
-  // GET VEHICLE TYPES API (FOR DROPDOWN)
-  // ========================================
-  const { data: vehicleTypesResponse } = useQuery({
-    queryKey: ['vehicle-types', 1, 100],
-    queryFn: () =>
-      getVehicleTypesApi({
-        page: 1,
-        limit: 100,
-      }),
-  });
-
-  const vehicleTypeOptions = useMemo(() => {
-    const apiTypes = (vehicleTypesResponse?.data || []).map((vt) => vt.name);
-    return ['All Vehicles', ...apiTypes];
-  }, [vehicleTypesResponse]);
+  const vehicleTypeOptions = ['All Vehicles', 'Commercial', 'Private'];
 
   const apiData = driversResponse?.data;
   const stats = apiData?.stats;
   const drivers = apiData?.drivers || [];
   const meta = driversResponse?.meta;
 
-  // Client-side filtering (applied ONLY on Apply click)
   const filteredDrivers = useMemo(() => {
-    return drivers.filter((driver) => {
-      const kycStatus = (driver.status || driver.kycStatus || '').toLowerCase();
-
-      // Status dropdown filter (applied)
-      if (appliedFilters.status !== 'All Status' && kycStatus !== appliedFilters.status.toLowerCase()) return false;
-
-      // Vehicle dropdown filter (applied - smart case-insensitive & includes match)
-      if (appliedFilters.vehicle !== 'All Vehicles') {
-        const selected = appliedFilters.vehicle.toLowerCase().trim();
-        const dType = (driver.vehicleType || '').toLowerCase().trim();
-        if (dType !== selected && !dType.includes(selected) && !selected.includes(dType)) {
-          return false;
-        }
-      }
-
-      // Search term (applied)
-      if (appliedFilters.search.trim() !== '') {
-        const query = appliedFilters.search.toLowerCase();
-        const matchesName = (driver.name || '').toLowerCase().includes(query);
-        const matchesMobile = (driver.mobile || '').toLowerCase().includes(query);
-        const matchesId = String(driver.driverId ?? driver.id ?? '').toLowerCase().includes(query);
-        if (!matchesName && !matchesMobile && !matchesId) return false;
-      }
-
-      // Registration Date Filter (applied)
-      if (appliedFilters.startDate || appliedFilters.endDate) {
-        if (driver.registeredOn) {
-          const driverDate = new Date(driver.registeredOn);
-          if (!isNaN(driverDate.getTime())) {
-            if (appliedFilters.startDate) {
-              const start = new Date(appliedFilters.startDate);
-              start.setHours(0, 0, 0, 0);
-              if (driverDate < start) return false;
-            }
-            if (appliedFilters.endDate) {
-              const end = new Date(appliedFilters.endDate);
-              end.setHours(23, 59, 59, 999);
-              if (driverDate > end) return false;
-            }
-          }
-        }
-      }
-
-      return true;
-    }).sort((a, b) => {
+    return [...drivers].sort((a, b) => {
       const idA = Number(a.driverId ?? a.id ?? 0);
       const idB = Number(b.driverId ?? b.id ?? 0);
       return idA - idB;
     });
-  }, [drivers, appliedFilters]);
+  }, [drivers]);
 
   // Driver Statistics Cards (Only 4 Cards as requested)
   const driverStats = [
@@ -316,7 +296,7 @@ export default function Drivers() {
           2. SEARCH & CONTROLS FILTER BAR
           ========================================================= */}
       <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-gray-100 shadow-2xs flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-2.5">
-        {/* Search by Name, Mobile, Driver ID */}
+        {/* Search by Name or Mobile Number */}
         <div className="relative flex-1 min-w-[240px] max-w-md max-sm:max-w-full">
           <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
@@ -324,17 +304,17 @@ export default function Drivers() {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleApplyFilters()}
-            placeholder="Search by Name, Mobile or Driver ID..."
+            placeholder="Search by Name or Mobile Number..."
             className="w-full pl-10.5 pr-4 py-2 text-sm rounded-xl border border-gray-200 bg-white focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 transition-all placeholder:text-slate-400 font-medium"
           />
         </div>
 
         {/* Dropdowns Group */}
         <div className="flex flex-wrap max-sm:flex-col items-end max-sm:items-stretch gap-2">
-          {/* Verification Status */}
+          {/* Status */}
           <div className="flex-1 sm:flex-initial relative max-sm:w-full">
             <label className="block text-xs font-bold text-slate-700 mb-1 max-sm:mt-2">
-              Verification Status
+              Status
             </label>
             <button
               type="button"
