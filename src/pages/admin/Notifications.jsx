@@ -854,7 +854,7 @@ export default function Notifications() {
                   >
                     {/* # */}
                     <td className="py-2 px-3.5 text-center font-bold text-slate-500 text-sm sm:text-base">
-                      {(currentPage - 1) * entriesPerPage + index + 1}
+                      {item.rawId ?? item.numericId ?? (currentPage - 1) * entriesPerPage + index + 1}
                     </td>
 
                     {/* Title */}

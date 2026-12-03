@@ -149,16 +149,10 @@ export default function Passengers() {
     }
   };
 
-  // Map API users to passenger rows (sorted ascending by userId: 1, 2, 3...)
+  // Map API users to passenger rows in API response order
   const passengers = useMemo(() => {
     if (rawUsers) {
-      return [...rawUsers]
-        .sort((a, b) => {
-          const idA = Number(a.userId ?? a.id ?? 0);
-          const idB = Number(b.userId ?? b.id ?? 0);
-          return idA - idB;
-        })
-        .map((u, idx) => ({
+      return rawUsers.map((u, idx) => ({
           id: u.userId ?? idx + 1,
           userId: u.userId,
           passengerId: u.userId != null ? u.userId : idx + 1,

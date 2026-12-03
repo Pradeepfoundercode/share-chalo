@@ -142,13 +142,7 @@ export default function Drivers() {
   const drivers = apiData?.drivers || [];
   const meta = driversResponse?.meta;
 
-  const filteredDrivers = useMemo(() => {
-    return [...drivers].sort((a, b) => {
-      const idA = Number(a.driverId ?? a.id ?? 0);
-      const idB = Number(b.driverId ?? b.id ?? 0);
-      return idA - idB;
-    });
-  }, [drivers]);
+  const filteredDrivers = drivers;
 
   // Driver Statistics Cards (Only 4 Cards as requested)
   const driverStats = [

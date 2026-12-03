@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { notificationsList } from '../../data/notificationsData';
 import DetailsHeader from '../../components/common/DetailsHeader';
 import { getNotificationByIdApi } from '../../services/notification.services';
 import { RefreshCw, AlertCircle } from 'lucide-react';
@@ -111,40 +110,7 @@ export default function NotificationDetails() {
       };
     }
 
-    const localMatch = notificationsList.find(
-      (n) =>
-        n.id.toLowerCase() === cleanId?.toLowerCase() ||
-        String(n.numericId) === cleanId
-    );
-    if (localMatch) return localMatch;
-
-    return {
-      id: cleanId || '-',
-      title: '-',
-      fullMessage: '-',
-      recipientType: 'All Users & Drivers',
-      totalRecipients: 0,
-      status: 'Sent',
-      createdOn: '-',
-      sentOn: '-',
-      createdBy: 'Admin',
-      iconType: 'megaphone',
-      recipients: [],
-      breakdown: {
-        passengers: 0,
-        drivers: 0,
-      },
-      deliverySummary: {
-        sent: 0,
-        delivered: 0,
-        pending: 0,
-        failed: 0,
-        deliveredPercent: '0%',
-        pendingPercent: '0%',
-        failedPercent: '0%',
-      },
-      failedRecipients: [],
-    };
+    return null;
   }, [apiData, cleanId]);
 
   const renderNotificationIcon = (iconType) => {
@@ -193,6 +159,34 @@ export default function NotificationDetails() {
         );
     }
   };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center select-none">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-10 h-10 border-4 border-[#fed011] border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-semibold text-slate-500">Loading notification details...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!notification) {
+    return (
+      <div className="space-y-3 pb-8">
+        <DetailsHeader
+          title="Notification Details"
+          breadcrumbs={[
+            { label: 'Notifications', path: '/notifications' },
+            { label: 'Notification Details' },
+          ]}
+        />
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-12 text-center shadow-2xs">
+          <p className="text-sm font-bold text-slate-500">Notification details not found.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3 pb-8">

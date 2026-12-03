@@ -17,7 +17,8 @@ import {
   ArrowRight,
   MapPin,
   Filter,
-  RotateCcw
+  RotateCcw,
+  Loader2
 } from 'lucide-react';
 import { getTripsApi } from '../../services/trip.services';
 import Pagination from '../../components/common/Pagination';
@@ -157,25 +158,18 @@ export default function Rides() {
   }, [appliedFilters, currentPage, entriesPerPage]);
 
   // Fetch Trips using TanStack Query
-  const { data: tripsResponse } = useQuery({
+  const { data: tripsResponse, isLoading } = useQuery({
     queryKey: ['admin-trips', queryParams],
     queryFn: () => getTripsApi(queryParams),
   });
 
-  // Extract raw trips array safely and sort ascending by rideId (1, 2, 3...)
+  // Extract raw trips array safely in API response order
   const rawTrips = useMemo(() => {
     if (!tripsResponse) return [];
-    let list = [];
-    if (Array.isArray(tripsResponse.data)) list = [...tripsResponse.data];
-    else if (Array.isArray(tripsResponse.data?.trips)) list = [...tripsResponse.data.trips];
-    else if (Array.isArray(tripsResponse.trips)) list = [...tripsResponse.trips];
-    else return [];
-
-    return list.sort((a, b) => {
-      const idA = Number(String(a.rideId ?? a.id ?? 0).replace(/[^0-9]/g, '')) || 0;
-      const idB = Number(String(b.rideId ?? b.id ?? 0).replace(/[^0-9]/g, '')) || 0;
-      return idA - idB;
-    });
+    if (Array.isArray(tripsResponse.data)) return tripsResponse.data;
+    if (Array.isArray(tripsResponse.data?.trips)) return tripsResponse.data.trips;
+    if (Array.isArray(tripsResponse.trips)) return tripsResponse.trips;
+    return [];
   }, [tripsResponse]);
 
   // Map API trips to UI model
@@ -695,7 +689,16 @@ export default function Rides() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-[13px] font-bold text-slate-700">
-              {filteredRides.length === 0 ? (
+              {isLoading ? (
+                <tr>
+                  <td colSpan={12} className="py-12 text-center">
+                    <div className="flex items-center justify-center gap-2 text-slate-500 font-semibold text-sm">
+                      <Loader2 className="w-5 h-5 animate-spin text-amber-500" />
+                      <span>Loading rides...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredRides.length === 0 ? (
                 <tr>
                   <td colSpan={12} className="py-12 text-center text-slate-400 font-semibold text-sm">
                     No rides found matching your filters.

@@ -25,7 +25,8 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Filter
+  Filter,
+  Loader2
 } from 'lucide-react';
 import { getSupportTicketsApi } from '../../services/support.services';
 import Pagination from '../../components/common/Pagination';
@@ -737,8 +738,8 @@ export default function SupportComplaints() {
               {isLoading && (
                 <tr>
                   <td colSpan="9" className="py-12 text-center">
-                    <div className="flex items-center justify-center gap-2 text-amber-500 font-semibold text-sm">
-                      <RefreshCw className="w-5 h-5 animate-spin" />
+                    <div className="flex items-center justify-center gap-2 text-slate-500 font-semibold text-sm">
+                      <Loader2 className="w-5 h-5 animate-spin text-amber-500" />
                       <span>Loading support tickets...</span>
                     </div>
                   </td>
@@ -753,7 +754,7 @@ export default function SupportComplaints() {
                 >
                   {/* # */}
                   <td className="py-2 px-3.5 text-center font-bold text-slate-500 text-sm sm:text-base">
-                    {(currentPage - 1) * entriesPerPage + index + 1}
+                    {item.numericId ?? item.id ?? (currentPage - 1) * entriesPerPage + index + 1}
                   </td>
 
                   {/* User */}

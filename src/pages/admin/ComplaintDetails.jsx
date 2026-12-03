@@ -30,7 +30,6 @@ import {
   RefreshCw,
   ImageOff
 } from 'lucide-react';
-import { complaintsList } from '../../data/supportData';
 import DetailsHeader from '../../components/common/DetailsHeader';
 import {
   getSupportTicketByIdApi,
@@ -114,36 +113,7 @@ export default function ComplaintDetails() {
       };
     }
 
-    const localMatch = complaintsList.find(
-      (c) =>
-        c.id.toLowerCase() === cleanId?.toLowerCase() ||
-        c.ticketId.toLowerCase() === `#${cleanId}`.toLowerCase() ||
-        String(c.numericId) === cleanId
-    );
-    if (localMatch) return localMatch;
-
-    return {
-      id: cleanId || '-',
-      numericId: cleanId || '-',
-      ticketId: cleanId ? `#${cleanId}` : '#1',
-      user: {
-        name: 'User',
-        avatar: '',
-        email: '-',
-        phone: '-',
-      },
-      userType: 'Passenger',
-      category: 'Ride Issue',
-      subject: '-',
-      description: 'No description provided.',
-      relatedRide: null,
-      attachments: [],
-      ticketStatus: 'Open',
-      createdOn: '-',
-      lastUpdated: '-',
-      priority: 'Medium',
-      timeline: [],
-    };
+    return null;
   }, [apiData, cleanId]);
 
   // Action status and remarks state
@@ -254,6 +224,34 @@ export default function ComplaintDetails() {
       adminResponse: trimmedResponse,
     });
   };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center select-none">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-10 h-10 border-4 border-[#fed011] border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-semibold text-slate-500">Loading complaint details...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!complaint) {
+    return (
+      <div className="space-y-4 pb-12">
+        <DetailsHeader
+          title="Complaint Details"
+          breadcrumbs={[
+            { label: 'Support & Complaints', path: '/support' },
+            { label: 'Complaint Details' },
+          ]}
+        />
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-12 text-center shadow-2xs">
+          <p className="text-sm font-bold text-slate-500">Complaint details not found.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 pb-12">

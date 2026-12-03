@@ -752,8 +752,8 @@ export default function RatingsReviews() {
                   const itemIndex = (currentPage - 1) * entriesPerPage + idx + 1;
                   return (
                     <tr key={item.id ?? idx} className="hover:bg-amber-50/20 transition-colors">
-                      {/* Index */}
-                      <td className="py-2.5 px-3.5 font-bold text-slate-500 text-sm sm:text-base">{itemIndex}</td>
+                      {/* Review ID */}
+                      <td className="py-2.5 px-3.5 font-bold text-slate-500 text-sm sm:text-base">{item.id ?? itemIndex}</td>
 
                       {/* Reviewer (Avatar + Name + Role) */}
                       <td className="py-2.5 px-3.5">

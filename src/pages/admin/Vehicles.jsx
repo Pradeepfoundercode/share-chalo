@@ -65,9 +65,9 @@ export default function Vehicles() {
   const queryParams = useMemo(() => {
     const categoryMap = {
       'Usage Type': '',
+      'Rent a Driver': 'rent_a_driver',
       Commercial: 'commercial',
-      Private: 'private',
-      'Rent A Driver': 'rent_a_driver',
+      Bus: 'bus',
     };
     const statusMap = {
       'All Status': 'all',
@@ -140,14 +140,17 @@ export default function Vehicles() {
       }
 
       let usageType =
-        item.usageType ||
-        item.usage ||
+        item.vehicleCategoryLabel ||
         item.vehicleCategory ||
         item.category ||
-        (item.isCommercial !== undefined ? (item.isCommercial ? 'Commercial' : 'Private') : '-');
+        item.usageType ||
+        item.usage ||
+        '-';
       if (typeof usageType === 'string' && usageType !== '-') {
         const lower = usageType.toLowerCase();
-        if (lower.includes('com')) usageType = 'Commercial';
+        if (lower === 'rent_a_driver' || lower === 'rent a driver') usageType = 'Rent a Driver';
+        else if (lower.includes('com')) usageType = 'Commercial';
+        else if (lower === 'bus') usageType = 'Bus';
         else if (lower.includes('priv')) usageType = 'Private';
         else usageType = usageType.charAt(0).toUpperCase() + usageType.slice(1);
       }
@@ -236,14 +239,8 @@ export default function Vehicles() {
     setCurrentPage(1);
   };
 
-  // Server-side API handles filtering; sort ascending by vehicleId
-  const filteredVehicles = useMemo(() => {
-    return [...mappedVehicles].sort((a, b) => {
-      const idA = Number(a.vehicleId ?? a.id ?? 0);
-      const idB = Number(b.vehicleId ?? b.id ?? 0);
-      return idA - idB;
-    });
-  }, [mappedVehicles]);
+  // Server-side API handles filtering; preserve API response order
+  const filteredVehicles = mappedVehicles;
 
   // Stats
   const stats = vehiclesResponse?.data?.stats || vehiclesResponse?.stats || vehiclesResponse?.data?.summary;
@@ -412,7 +409,7 @@ export default function Vehicles() {
             </button>
             {usageTypeOpen && (
               <div className="absolute left-0 right-0 sm:right-auto mt-1.5 sm:w-44 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-40 space-y-0.5 animate-in fade-in zoom-in-95">
-                {['Usage Type', 'Commercial', 'Private', 'Rent A Driver'].map((usage) => {
+                {['Usage Type', 'Rent a Driver', 'Commercial', 'Bus'].map((usage) => {
                   const isSelected = usageTypeFilter === usage;
                   return (
                     <button
@@ -513,15 +510,23 @@ export default function Vehicles() {
                         </span>
                       </td>
 
-                      {/* 3. Usage Type Badge */}
+                      {/* 3. Usage Type (Vehicle Category) Badge */}
                       <td className="py-2 px-3.5">
                         {vehicle.usageType === 'Commercial' ? (
-                          <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-100">
+                          <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 whitespace-nowrap">
                             Commercial
                           </span>
-                        ) : vehicle.usageType === 'Private' ? (
-                          <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-bold text-slate-700 bg-slate-100/80 border border-slate-200/80">
-                            Private
+                        ) : vehicle.usageType === 'Rent a Driver' ? (
+                          <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-bold text-sky-700 bg-sky-50 border border-sky-100 whitespace-nowrap">
+                            Rent a Driver
+                          </span>
+                        ) : vehicle.usageType === 'Bus' ? (
+                          <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-bold text-purple-700 bg-purple-50 border border-purple-100 whitespace-nowrap">
+                            Bus
+                          </span>
+                        ) : vehicle.usageType && vehicle.usageType !== '-' ? (
+                          <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-bold text-slate-700 bg-slate-100/80 border border-slate-200/80 whitespace-nowrap">
+                            {vehicle.usageType}
                           </span>
                         ) : (
                           <span className="text-slate-500 font-bold text-sm">-</span>
