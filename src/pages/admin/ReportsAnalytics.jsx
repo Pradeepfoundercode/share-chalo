@@ -30,7 +30,6 @@ const formatINR = (val) =>
 
 export default function ReportsAnalytics() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('Overview');
   const [hoveredTrendPoint, setHoveredTrendPoint] = useState(null);
   const [dateRange, setDateRange] = useState('Today');
   const [customRange, setCustomRange] = useState({ dateFrom: '', dateTo: '' });
@@ -373,65 +372,29 @@ export default function ReportsAnalytics() {
     }, 150);
   };
 
-  // Tabs across the top (Overview only)
-  const tabs = [
-    { id: 'Overview', label: 'Overview', iconSrc: overviewBarIcon },
-  ];
-
   return (
     <div className="space-y-4 pb-12">
       {/* =========================================================
-          1. TOP TAB BUTTONS + DATE RANGE + EXPORT BAR
+          1. DATE RANGE + EXPORT BAR
           ========================================================= */}
-      <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
-        {/* Left 4 Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                type="button"
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs ${
-                  isActive
-                    ? 'bg-emerald-700 text-white shadow-xs font-black'
-                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <img
-                  src={tab.iconSrc}
-                  alt={tab.label}
-                  className={`w-4 h-4 object-contain shrink-0 ${
-                    isActive ? 'brightness-0 invert' : ''
-                  }`}
-                />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+      <div className="flex items-center justify-end gap-2 flex-wrap">
+        <DateFilterPills
+          value={dateRange}
+          customRange={customRange}
+          onChange={setDateRange}
+          onCustomRangeChange={setCustomRange}
+          variant="emerald"
+        />
 
-        {/* Right Date Filter Pills + Green Export Dropdown */}
-        <div className="flex items-center gap-2 flex-wrap shrink-0 self-end xl:self-auto">
-          <DateFilterPills
-            value={dateRange}
-            customRange={customRange}
-            onChange={setDateRange}
-            onCustomRangeChange={setCustomRange}
-            variant="emerald"
-          />
-
-          {/* Export PDF Button */}
-          <button
-            type="button"
-            onClick={handleExportPdf}
-            className="h-10 px-4 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs sm:text-sm font-black shadow-xs flex items-center gap-2 cursor-pointer transition-colors"
-          >
-            <Download className="w-4 h-4" />
-            <span>Export PDF</span>
-          </button>
-        </div>
+        {/* Export PDF Button */}
+        <button
+          type="button"
+          onClick={handleExportPdf}
+          className="h-10 px-4 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs sm:text-sm font-black shadow-xs flex items-center gap-2 cursor-pointer transition-colors"
+        >
+          <Download className="w-4 h-4" />
+          <span>Export PDF</span>
+        </button>
       </div>
 
       {/* =========================================================

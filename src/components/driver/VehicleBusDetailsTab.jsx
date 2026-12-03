@@ -47,8 +47,12 @@ export default function VehicleBusDetailsTab({ driver }) {
           ROW 1: Vehicle Details (Col 7) + Bus/Car Configuration (Col 5)
           ========================================================= */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Left: Vehicle Details (lg:col-span-7) */}
-        <div className="lg:col-span-7 bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+        {/* Left: Vehicle Details (lg:col-span-7 for Bus, full width for Commercial/Private) */}
+        <div
+          className={`${
+            isBus ? 'lg:col-span-7' : 'lg:col-span-12'
+          } bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between`}
+        >
           <div>
             {/* Header */}
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
@@ -109,38 +113,40 @@ export default function VehicleBusDetailsTab({ driver }) {
           </div>
         </div>
 
-        {/* Right: Bus Configuration (lg:col-span-5, non-clickable API data) */}
-        <div className="lg:col-span-5 bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <div>
-            {/* Header */}
-            <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-              <div className="w-8 h-8 flex items-center justify-center shrink-0">
-                <img src={busConfigIcon} alt="Configuration" className="w-full h-full object-contain" />
-              </div>
-              <h3 className="text-sm sm:text-base font-black text-black">
-                {isBus ? 'Bus Configuration' : 'Vehicle Configuration'}
-              </h3>
-            </div>
-
-            <div className="space-y-2 pt-3 text-xs sm:text-[13px]">
-              {[
-                { label: 'Bus Type', value: driver.seatingType || '-' },
-                { label: 'AC Type', value: driver.acType || '-' },
-                { label: 'Seat Arrangement', value: driver.seatArrangement || '-' },
-                { label: 'Total Rows', value: driver.totalRows ?? '-' },
-                { label: 'Left Side Seats', value: driver.leftSideSeats ?? '-' },
-                { label: 'Right Side Seats', value: driver.rightSideSeats ?? '-' },
-                { label: 'Total Seats', value: driver.totalSeats ?? '-' },
-              ].map((item, idx) => (
-                <div key={idx} className="grid grid-cols-12 gap-1.5 items-center py-0.5">
-                  <span className="col-span-6 text-slate-700 font-bold">{item.label}</span>
-                  <span className="col-span-1 text-slate-400">:</span>
-                  <span className="col-span-5 text-black font-bold">{item.value}</span>
+        {/* Right: Bus Configuration (Only for Bus; lg:col-span-5, non-clickable API data) */}
+        {isBus && (
+          <div className="lg:col-span-5 bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+            <div>
+              {/* Header */}
+              <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                <div className="w-8 h-8 flex items-center justify-center shrink-0">
+                  <img src={busConfigIcon} alt="Configuration" className="w-full h-full object-contain" />
                 </div>
-              ))}
+                <h3 className="text-sm sm:text-base font-black text-black">
+                  Bus Configuration
+                </h3>
+              </div>
+
+              <div className="space-y-2 pt-3 text-xs sm:text-[13px]">
+                {[
+                  { label: 'Bus Type', value: driver.seatingType || '-' },
+                  { label: 'AC Type', value: driver.acType || '-' },
+                  { label: 'Seat Arrangement', value: driver.seatArrangement || '-' },
+                  { label: 'Total Rows', value: driver.totalRows ?? '-' },
+                  { label: 'Left Side Seats', value: driver.leftSideSeats ?? '-' },
+                  { label: 'Right Side Seats', value: driver.rightSideSeats ?? '-' },
+                  { label: 'Total Seats', value: driver.totalSeats ?? '-' },
+                ].map((item, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-1.5 items-center py-0.5">
+                    <span className="col-span-6 text-slate-700 font-bold">{item.label}</span>
+                    <span className="col-span-1 text-slate-400">:</span>
+                    <span className="col-span-5 text-black font-bold">{item.value}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* =========================================================

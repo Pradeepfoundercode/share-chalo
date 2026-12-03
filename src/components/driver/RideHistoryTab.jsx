@@ -239,7 +239,6 @@ export default function RideHistoryTab({ driver }) {
             <thead>
               <tr className="bg-[#feea98]/60 text-slate-900 font-bold rounded-2xl border-y border-amber-200/60 text-[13px] sm:text-base">
                 <th className="py-2.5 px-3 sm:px-4 rounded-l-xl font-bold">#</th>
-                <th className="py-2.5 px-3 sm:px-4 font-bold">Ride ID</th>
                 <th className="py-2.5 px-3 sm:px-4 font-bold">From</th>
                 <th className="py-2.5 px-3 sm:px-4 font-bold">To</th>
                 <th className="py-2.5 px-3 sm:px-4 font-bold">Route</th>
@@ -255,7 +254,7 @@ export default function RideHistoryTab({ driver }) {
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-slate-500 font-medium">
+                  <td colSpan={9} className="py-12 text-center text-slate-500 font-medium">
                     <div className="flex items-center justify-center gap-2">
                       <Loader2 className="w-5 h-5 animate-spin text-[#fed011]" />
                       <span>Loading ride history...</span>
@@ -264,7 +263,7 @@ export default function RideHistoryTab({ driver }) {
                 </tr>
               ) : isError ? (
                 <tr>
-                  <td colSpan={10} className="py-10 text-center">
+                  <td colSpan={9} className="py-10 text-center">
                     <div className="flex flex-col items-center justify-center gap-2 text-rose-500">
                       <AlertCircle className="w-6 h-6" />
                       <p className="text-sm font-bold">
@@ -282,13 +281,12 @@ export default function RideHistoryTab({ driver }) {
                 </tr>
               ) : rides.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-slate-400 font-medium text-sm">
+                  <td colSpan={9} className="py-12 text-center text-slate-400 font-medium text-sm">
                     No ride history found for this driver.
                   </td>
                 </tr>
               ) : (
                 rides.map((ride, idx) => {
-                  const displayIndex = (currentPage - 1) * entriesPerPage + idx + 1;
                   const rideDisplayId =
                     ride.id != null || ride.rideId != null
                       ? String(ride.id ?? ride.rideId).replace(/^RD/i, '')
@@ -302,12 +300,7 @@ export default function RideHistoryTab({ driver }) {
                       className="hover:bg-slate-50/70 transition-colors text-slate-900 cursor-pointer"
                       onClick={() => ride.rideId && navigate(`/rides/${ride.rideId}`)}
                     >
-                      {/* # */}
-                      <td className="py-2.5 px-3 sm:px-4 font-bold text-slate-500">
-                        {displayIndex}
-                      </td>
-
-                      {/* Ride ID */}
+                      {/* # (Ride ID) */}
                       <td className="py-2.5 px-3 sm:px-4 font-bold text-black">
                         {rideDisplayId}
                       </td>

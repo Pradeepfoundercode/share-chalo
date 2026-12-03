@@ -36,8 +36,8 @@ export default function Login() {
     resolver: zodResolver(loginSchema),
 
     defaultValues: {
-      emailOrUsername: "admin@example.com",
-      password: "Admin@12345",
+      email: "",
+      password: "",
       rememberMe: true,
     },
   });
@@ -46,7 +46,7 @@ export default function Login() {
   const onSubmit = (data) => {
     loginMutation(
       {
-        email: data.emailOrUsername,
+        email: data.email,
         password: data.password,
       },
       {
@@ -66,13 +66,6 @@ export default function Login() {
           );
         },
       }
-    );
-  };
-
-  // Forgot Password
-  const handleForgotPassword = () => {
-    toast.info(
-      "Please contact the system administrator to reset credentials."
     );
   };
 
@@ -169,13 +162,14 @@ export default function Login() {
             {/* Login Form */}
             <form
               onSubmit={handleSubmit(onSubmit)}
+              autoComplete="off"
               className="mt-4 lg:mt-5 space-y-4"
             >
 
-              {/* Email / Username */}
+              {/* Email */}
               <div>
                 <label className="block text-base sm:text-[18px] font-bold mb-1.5">
-                  Email / Username
+                  Email
                 </label>
 
                 <div className="relative flex items-center">
@@ -187,21 +181,21 @@ export default function Login() {
                   </span>
 
                   <input
-                    type="text"
-                    autoComplete="username"
-                    placeholder="Enter your email or username"
-                    {...register("emailOrUsername")}
+                    type="email"
+                    autoComplete="off"
+                    placeholder="Enter your email"
+                    {...register("email")}
                     className={`input-field input-with-icon-left !text-[16px] font-medium py-3 ${
-                      errors.emailOrUsername
+                      errors.email
                         ? "border-red-400 focus:border-red-500 focus:ring-red-100"
                         : ""
                     }`}
                   />
                 </div>
 
-                {errors.emailOrUsername && (
+                {errors.email && (
                   <p className="text-xs text-red-500 mt-1 font-medium">
-                    {errors.emailOrUsername.message}
+                    {errors.email.message}
                   </p>
                 )}
               </div>
@@ -222,7 +216,7 @@ export default function Login() {
 
                   <input
                     type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
+                    autoComplete="new-password"
                     placeholder="Enter your password"
                     {...register("password")}
                     className={`input-field input-with-icon-left input-with-icon-right !text-[16px] font-medium py-3 ${
@@ -261,9 +255,8 @@ export default function Login() {
                 )}
               </div>
 
-              {/* Remember Me & Forgot Password */}
-              <div className="flex items-center justify-between pt-1">
-
+              {/* Remember Me */}
+              <div className="flex items-center pt-1">
                 <label className="flex items-center gap-2 cursor-pointer select-none">
                   <input
                     type="checkbox"
@@ -275,14 +268,6 @@ export default function Login() {
                     Remember me
                   </span>
                 </label>
-
-                <button
-                  type="button"
-                  onClick={handleForgotPassword}
-                  className="text-sm sm:text-[17px] font-bold text-slate-950 hover:text-amber-600 transition-colors cursor-pointer"
-                >
-                  Forgot Password?
-                </button>
               </div>
 
               {/* Submit Button */}

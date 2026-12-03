@@ -21,3 +21,8 @@ export const getProfileApi = async () => {
   console.log(data, "data")
   return data;
 };
+
+export const changePasswordApi = async (payload) => {
+  const { data } = await API.patch("/admins/change-password", payload);
+  return data;
+};

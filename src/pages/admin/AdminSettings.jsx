@@ -1,6 +1,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useProfile, useUpdateProfile } from '../../hooks/useAuth';
+import { changePasswordApi } from '../../services/auth.services';
 import { toast } from 'sonner';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -160,10 +161,32 @@ export default function AdminSettings() {
     mode: 'onTouched',
   });
 
-  // Password API is not integrated yet
-  const onPasswordSubmit = (data) => {
-    resetPasswordForm();
-    triggerToast('Password API is not integrated yet!');
+  // Change Password API integration
+  const onPasswordSubmit = async (data) => {
+    if (data.newPassword !== data.confirmPassword) {
+      toast.error('New password and Confirm password do not match');
+      return;
+    }
+
+    try {
+      const response = await changePasswordApi({
+        currentPassword: data.currentPassword,
+        newPassword: data.newPassword,
+      });
+
+      if (response?.success !== false) {
+        resetPasswordForm();
+        toast.success(response?.message || 'Password changed successfully');
+      } else {
+        toast.error(response?.message || 'Failed to change password');
+      }
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message ||
+          error.message ||
+          'Failed to change password'
+      );
+    }
   };
 
   // -------------------------------------------------------------
