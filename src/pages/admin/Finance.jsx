@@ -94,6 +94,7 @@ export default function Finance() {
   const [activeTab, setActiveTab] = useState('Overview');
   const [dateRange, setDateRange] = useState('Today');
   const [customRange, setCustomRange] = useState({ dateFrom: '', dateTo: '' });
+  const [hoveredChartPoint, setHoveredChartPoint] = useState(null);
 
   const queryParams = useMemo(() => {
     if (dateRange === 'Custom Range' && customRange.dateFrom && customRange.dateTo) {
@@ -599,7 +600,6 @@ export default function Finance() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
             {/* Left: Earnings Overview (8 cols) */}
             <div className="lg:col-span-8 bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
-              {/* Header with Title + Legend */}
               <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
                 <div className="flex items-center gap-2">
                   <TrendingUpIcon className="w-5 h-5 text-emerald-600" />
@@ -611,7 +611,7 @@ export default function Finance() {
                 <div className="flex items-center gap-4 text-xs font-bold">
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#16a34a]" />
-                    <span className="text-slate-700">Ride Amount</span>
+                    <span className="text-slate-700">Ride Fare</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#fed011]" />
@@ -620,104 +620,157 @@ export default function Finance() {
                 </div>
               </div>
 
-              {/* Chart SVG Canvas */}
-              <div className="relative w-full overflow-hidden select-none">
-                <svg
-                  viewBox="0 0 650 220"
-                  className="w-full h-48 sm:h-56"
-                  preserveAspectRatio="none"
-                >
-                  <defs>
-                    <linearGradient id="financeGreenGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#16a34a" stopOpacity="0.25" />
-                      <stop offset="100%" stopColor="#16a34a" stopOpacity="0.0" />
-                    </linearGradient>
-                  </defs>
-
-                  {/* Horizontal Grid lines */}
-                  {chartConfig.yLevels.map((lvl) => (
-                    <line
-                      key={lvl.y}
-                      x1="70"
-                      y1={lvl.y}
-                      x2="630"
-                      y2={lvl.y}
-                      stroke={lvl.y === 195 ? '#cbd5e1' : '#e2e8f0'}
-                      strokeWidth={lvl.y === 195 ? '1.2' : '1'}
-                    />
-                  ))}
-
-                  {/* Y-Axis Labels */}
-                  {chartConfig.yLevels.map((lvl) => (
-                    <text
-                      key={lvl.y}
-                      x="60"
-                      y={lvl.y + 4}
-                      textAnchor="end"
-                      className="text-[11px] fill-slate-700 font-bold"
+              <div className="relative w-full select-none">
+                <div className="relative w-full h-48 sm:h-56">
+                  {hoveredChartPoint && (
+                    <div
+                      className={`absolute z-20 pointer-events-none -translate-x-1/2 -translate-y-full px-2.5 py-1.5 rounded-lg shadow-lg text-[10.5px] leading-tight font-bold whitespace-nowrap ${
+                        hoveredChartPoint.type === 'rideFare'
+                          ? 'bg-emerald-700 text-white'
+                          : 'bg-amber-400 text-slate-950'
+                      }`}
+                      style={{
+                        left: `${(hoveredChartPoint.x / 650) * 100}%`,
+                        top: `${Math.max(22, (hoveredChartPoint.y / 220) * 100 - 4)}%`,
+                      }}
                     >
-                      ₹{lvl.val >= 1000 ? `${Math.round(lvl.val / 1000)}k` : lvl.val}
-                    </text>
-                  ))}
-
-                  {/* Green Area Fill for Ride Amount */}
-                  {chartConfig.rideAreaPath && (
-                    <path
-                      d={chartConfig.rideAreaPath}
-                      fill="url(#financeGreenGradient)"
-                    />
+                      <div>{hoveredChartPoint.day}</div>
+                      <div>
+                        {hoveredChartPoint.type === 'rideFare' ? 'Ride Fare' : 'Commission'}: ₹{' '}
+                        {Number(hoveredChartPoint.value ?? 0).toLocaleString('en-IN', {
+                          minimumFractionDigits: 0,
+                          maximumFractionDigits: 2,
+                        })}
+                      </div>
+                    </div>
                   )}
 
-                  {/* Green Line (Ride Amount) */}
-                  {chartConfig.ridePath && (
-                    <path
-                      d={chartConfig.ridePath}
-                      fill="none"
-                      stroke="#16a34a"
-                      strokeWidth="3"
-                      strokeLinecap="round"
-                    />
-                  )}
+                  <svg
+                    viewBox="0 0 650 220"
+                    className="w-full h-full overflow-visible"
+                    preserveAspectRatio="none"
+                    onMouseLeave={() => setHoveredChartPoint(null)}
+                  >
+                    <defs>
+                      <linearGradient id="financeGreenGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#16a34a" stopOpacity="0.25" />
+                        <stop offset="100%" stopColor="#16a34a" stopOpacity="0.0" />
+                      </linearGradient>
+                    </defs>
 
-                  {/* Green Dots */}
-                  {chartConfig.points.map((p, idx) => (
-                    <circle
-                      key={`green-${idx}`}
-                      cx={p.x}
-                      cy={p.yRide}
-                      r="4.5"
-                      fill="#ffffff"
-                      stroke="#16a34a"
-                      strokeWidth="2.5"
-                    />
-                  ))}
+                    {chartConfig.yLevels.map((lvl) => (
+                      <line
+                        key={lvl.y}
+                        x1="70"
+                        y1={lvl.y}
+                        x2="630"
+                        y2={lvl.y}
+                        stroke={lvl.y === 195 ? '#cbd5e1' : '#e2e8f0'}
+                        strokeWidth={lvl.y === 195 ? '1.2' : '1'}
+                      />
+                    ))}
 
-                  {/* Yellow Line (Commission) */}
-                  {chartConfig.commPath && (
-                    <path
-                      d={chartConfig.commPath}
-                      fill="none"
-                      stroke="#fed011"
-                      strokeWidth="2.8"
-                      strokeLinecap="round"
-                    />
-                  )}
+                    {chartConfig.yLevels.map((lvl) => (
+                      <text
+                        key={lvl.y}
+                        x="60"
+                        y={lvl.y + 4}
+                        textAnchor="end"
+                        className="text-[11px] fill-slate-700 font-bold"
+                      >
+                        ₹{lvl.val >= 1000 ? `${Math.round(lvl.val / 1000)}k` : lvl.val}
+                      </text>
+                    ))}
 
-                  {/* Yellow Dots */}
-                  {chartConfig.points.map((p, idx) => (
-                    <circle
-                      key={`yellow-${idx}`}
-                      cx={p.x}
-                      cy={p.yComm}
-                      r="3.5"
-                      fill="#ffffff"
-                      stroke="#f59e0b"
-                      strokeWidth="2"
-                    />
-                  ))}
-                </svg>
+                    {chartConfig.rideAreaPath && (
+                      <path
+                        d={chartConfig.rideAreaPath}
+                        fill="url(#financeGreenGradient)"
+                      />
+                    )}
 
-                {/* X-Axis Labels */}
+                    {chartConfig.ridePath && (
+                      <path
+                        d={chartConfig.ridePath}
+                        fill="none"
+                        stroke="#16a34a"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                      />
+                    )}
+
+                    {chartConfig.points.map((p, idx) => {
+                      const isHovered =
+                        hoveredChartPoint?.type === 'rideFare' && hoveredChartPoint?.x === p.x;
+                      return (
+                        <g
+                          key={`green-${idx}`}
+                          className="cursor-pointer"
+                          onMouseEnter={() =>
+                            setHoveredChartPoint({
+                              type: 'rideFare',
+                              x: p.x,
+                              y: p.yRide,
+                              day: p.item.day,
+                              value: p.item.rideAmount,
+                            })
+                          }
+                        >
+                          <circle cx={p.x} cy={p.yRide} r="11" fill="transparent" />
+                          <circle
+                            cx={p.x}
+                            cy={p.yRide}
+                            r={isHovered ? '6' : '4.5'}
+                            fill="#ffffff"
+                            stroke="#16a34a"
+                            strokeWidth="2.5"
+                          />
+                        </g>
+                      );
+                    })}
+
+                    {chartConfig.commPath && (
+                      <path
+                        d={chartConfig.commPath}
+                        fill="none"
+                        stroke="#fed011"
+                        strokeWidth="2.8"
+                        strokeLinecap="round"
+                      />
+                    )}
+
+                    {chartConfig.points.map((p, idx) => {
+                      const isHovered =
+                        hoveredChartPoint?.type === 'commission' && hoveredChartPoint?.x === p.x;
+                      return (
+                        <g
+                          key={`yellow-${idx}`}
+                          className="cursor-pointer"
+                          onMouseEnter={() =>
+                            setHoveredChartPoint({
+                              type: 'commission',
+                              x: p.x,
+                              y: p.yComm,
+                              day: p.item.day,
+                              value: p.item.commission,
+                            })
+                          }
+                        >
+                          <circle cx={p.x} cy={p.yComm} r="11" fill="transparent" />
+                          <circle
+                            cx={p.x}
+                            cy={p.yComm}
+                            r={isHovered ? '5.5' : '3.5'}
+                            fill="#ffffff"
+                            stroke="#f59e0b"
+                            strokeWidth="2"
+                          />
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </div>
+
                 <div className="flex justify-between pl-20 pr-8 text-xs text-slate-500 font-bold mt-1">
                   {chartItems.map((c, i) => (
                     <span key={i}>{c.day}</span>

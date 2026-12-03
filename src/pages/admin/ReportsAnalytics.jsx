@@ -1,12 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Download,
-  ChevronDown,
-  FileText,
-  Loader2
-} from 'lucide-react';
+import { toast } from 'sonner';
+import { Download } from 'lucide-react';
 import DateFilterPills from '../../components/common/DateFilterPills';
 import { getAnalyticsApi } from '../../services/analytics.services';
 
@@ -35,8 +31,7 @@ const formatINR = (val) =>
 export default function ReportsAnalytics() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('Overview');
-  const [trendRange, setTrendRange] = useState('Daily');
-  const [exportOpen, setExportOpen] = useState(false);
+  const [hoveredTrendPoint, setHoveredTrendPoint] = useState(null);
   const [dateRange, setDateRange] = useState('Today');
   const [customRange, setCustomRange] = useState({ dateFrom: '', dateTo: '' });
 
@@ -75,7 +70,7 @@ export default function ReportsAnalytics() {
   const usersSummary = apiData?.users?.summary || {};
   const driversSummary = apiData?.drivers?.summary || {};
 
-  // Dynamic Ride Trend Chart
+  // Dynamic Ride Trend Chart (Completed Rides on 0, 50, 100, 200, 500 right-side scale)
   const rideTrendItems = useMemo(() => {
     const rawChart = Array.isArray(apiData?.rides?.chart) ? apiData.rides.chart : [];
     return rawChart.map((item) => {
@@ -83,63 +78,75 @@ export default function ReportsAnalytics() {
       const label = !isNaN(d.getTime())
         ? d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
         : item.date;
-      const total =
-        Number(item.published || 0) +
-        Number(item.completed || 0) +
-        Number(item.cancelled || 0);
+      const completed = Number(item.completed ?? 0);
+      const published = Number(item.published ?? 0);
+      const cancelled = Number(item.cancelled ?? 0);
       return {
         date: label,
-        total,
+        completed,
+        published,
+        cancelled,
       };
     });
   }, [apiData?.rides?.chart]);
 
   const rideTrendConfig = useMemo(() => {
+    const ticks = [
+      { val: 500, y: 25 },
+      { val: 200, y: 61 },
+      { val: 100, y: 97 },
+      { val: 50, y: 133 },
+      { val: 0, y: 170 },
+    ];
+
+    const getY = (val) => {
+      const v = Math.max(0, Number(val || 0));
+      if (v >= 500) return 25;
+      if (v >= 200) return 61 - ((v - 200) / 300) * (61 - 25);
+      if (v >= 100) return 97 - ((v - 100) / 100) * (97 - 61);
+      if (v >= 50) return 133 - ((v - 50) / 50) * (133 - 97);
+      return 170 - (v / 50) * (170 - 133);
+    };
+
     const n = rideTrendItems.length;
     if (n === 0) {
       return {
         points: [],
         polyline: '',
         polygon: '',
-        yLabels: [100, 80, 60, 40, 20, 0],
-        totalRides: 0,
+        ticks,
       };
     }
 
-    const maxVal = Math.max(...rideTrendItems.map((i) => i.total), 10);
-    const stepBase = Math.pow(10, Math.max(Math.floor(Math.log10(maxVal)), 0));
-    const ceilMax = Math.ceil(maxVal / stepBase) * stepBase || 10;
-    const getY = (val) => 170 - (val / ceilMax) * 140;
-
     let points = [];
     if (n === 1) {
-      const y = getY(rideTrendItems[0].total);
+      const y = getY(rideTrendItems[0].completed);
       points = [
-        { x: 55, y },
-        { x: 342, y },
-        { x: 630, y },
+        {
+          x: 55,
+          y,
+          date: rideTrendItems[0].date,
+          completed: rideTrendItems[0].completed,
+          published: rideTrendItems[0].published,
+          cancelled: rideTrendItems[0].cancelled,
+        },
       ];
     } else {
-      const step = (630 - 55) / (n - 1);
+      const step = (615 - 55) / (n - 1);
       points = rideTrendItems.map((item, idx) => ({
         x: Math.round(55 + idx * step),
-        y: Math.round(getY(item.total)),
+        y: Math.round(getY(item.completed)),
+        date: item.date,
+        completed: item.completed,
+        published: item.published,
+        cancelled: item.cancelled,
       }));
     }
 
     const polyline = points.map((p) => `${p.x},${p.y}`).join(' ');
     const polygon = `${polyline} ${points[points.length - 1].x},170 ${points[0].x},170`;
-    const yLabels = [
-      ceilMax,
-      Math.round(ceilMax * 0.8),
-      Math.round(ceilMax * 0.6),
-      Math.round(ceilMax * 0.4),
-      Math.round(ceilMax * 0.2),
-      0,
-    ];
-    const totalRides = rideTrendItems.reduce((acc, i) => acc + i.total, 0);
 
-    return { points, polyline, polygon, yLabels, totalRides };
+    return { points, polyline, polygon, ticks };
   }, [rideTrendItems]);
 
   // Dynamic Ride Status Donut
@@ -209,6 +216,163 @@ export default function ReportsAnalytics() {
     return Array.isArray(apiData?.users?.topPassengers) ? apiData.users.topPassengers : [];
   }, [apiData?.users?.topPassengers]);
 
+  const periodLabel = useMemo(() => {
+    if (dateRange === 'Custom Range' && customRange.dateFrom && customRange.dateTo) {
+      return `${customRange.dateFrom} to ${customRange.dateTo}`;
+    }
+    return dateRange;
+  }, [dateRange, customRange]);
+
+  const handleExportPdf = () => {
+    if (!apiData) {
+      toast.error('No analytics data available to export');
+      return;
+    }
+
+    const esc = (value) =>
+      String(value ?? '-')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const renderRows = (items) =>
+      items
+        .map(
+          (cols) =>
+            `<tr>${cols.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`
+        )
+        .join('');
+
+    const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Share Chalo - Reports & Analytics</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #0f172a; margin: 24px; font-size: 12px; }
+    h1 { margin: 0 0 4px; font-size: 20px; color: #065f46; }
+    .meta { color: #475569; margin-bottom: 18px; font-size: 11px; }
+    h2 { font-size: 14px; margin: 18px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #cbd5e1; color: #0f172a; }
+    .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
+    .card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; background: #f8fafc; }
+    .card .val { font-size: 15px; font-weight: 700; }
+    .card .lbl { font-size: 10px; color: #475569; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+    th, td { border: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; }
+    th { background: #f1f5f9; font-weight: 700; }
+    @media print { body { margin: 12px; } }
+  </style>
+</head>
+<body>
+  <h1>Share Chalo — Reports &amp; Analytics</h1>
+  <div class="meta">Period: <strong>${esc(periodLabel)}</strong> | Generated: ${esc(new Date().toLocaleString('en-IN'))}</div>
+
+  <div class="grid">
+    <div class="card"><div class="val">${esc(Number(summary.totalRides ?? 0).toLocaleString('en-IN'))}</div><div class="lbl">Total Rides</div></div>
+    <div class="card"><div class="val">${esc(Number(summary.completedRides ?? 0).toLocaleString('en-IN'))}</div><div class="lbl">Completed Rides</div></div>
+    <div class="card"><div class="val">${esc(Number(summary.totalPassengers ?? 0).toLocaleString('en-IN'))}</div><div class="lbl">Total Passengers</div></div>
+    <div class="card"><div class="val">${esc(Number(summary.totalDrivers ?? 0).toLocaleString('en-IN'))}</div><div class="lbl">Total Drivers</div></div>
+    <div class="card"><div class="val">${esc(formatINR(summary.totalRevenue ?? 0))}</div><div class="lbl">Total Revenue</div></div>
+  </div>
+
+  <h2>Ride Status (Total: ${esc(rideStatusConfig.total)})</h2>
+  <table>
+    <thead><tr><th>Status</th><th>Count</th></tr></thead>
+    <tbody>${renderRows(rideStatusConfig.items.map((i) => [i.label, i.count]))}</tbody>
+  </table>
+
+  <h2>Ride Trend</h2>
+  <table>
+    <thead><tr><th>Date</th><th>Completed</th><th>Published</th><th>Cancelled</th></tr></thead>
+    <tbody>${
+      rideTrendItems.length > 0
+        ? renderRows(rideTrendItems.map((i) => [i.date, i.completed, i.published, i.cancelled]))
+        : '<tr><td colspan="4">No ride trend data</td></tr>'
+    }</tbody>
+  </table>
+
+  <h2>Revenue Overview</h2>
+  <table>
+    <thead><tr><th>Metric</th><th>Amount</th></tr></thead>
+    <tbody>${renderRows([
+      ['Total Gross Fare', revenueSummary.totalGrossFare != null ? `₹ ${revenueSummary.totalGrossFare}` : '-'],
+      ['Platform Fee', revenueSummary.platformFee != null ? `₹ ${revenueSummary.platformFee}` : '-'],
+      ['GST Collected', revenueSummary.gstCollected != null ? `₹ ${revenueSummary.gstCollected}` : '-'],
+      ['Driver Net Earnings', revenueSummary.driverNetEarnings != null ? `₹ ${revenueSummary.driverNetEarnings}` : '-'],
+      ['Online Revenue', revenueSummary.onlineRevenue != null ? `₹ ${revenueSummary.onlineRevenue}` : '-'],
+      ['Cash Revenue', revenueSummary.cashRevenue != null ? `₹ ${revenueSummary.cashRevenue}` : '-'],
+    ])}</tbody>
+  </table>
+
+  <h2>User Overview</h2>
+  <table>
+    <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+    <tbody>${renderRows([
+      ['Total Passengers', usersSummary.totalPassengers ?? '-'],
+      ['Active Passengers', usersSummary.activePassengers ?? '-'],
+      ['Repeat Booking Rate', usersSummary.repeatBookingRate != null ? `${usersSummary.repeatBookingRate}%` : '-'],
+      ['Total Seats Booked', usersSummary.totalSeatsBooked ?? '-'],
+      ['Avg Seats / Booking', usersSummary.averageSeatsPerBooking ?? '-'],
+    ])}</tbody>
+  </table>
+
+  <h2>Top Routes</h2>
+  <table>
+    <thead><tr><th>#</th><th>Route</th><th>Total Rides</th><th>Revenue</th></tr></thead>
+    <tbody>${
+      topRoutesList.length > 0
+        ? renderRows(topRoutesList.map((r) => [r.id, r.route, r.totalRides, r.revenue]))
+        : '<tr><td colspan="4">No route analytics found.</td></tr>'
+    }</tbody>
+  </table>
+
+  <h2>Top Passengers</h2>
+  <table>
+    <thead><tr><th>#</th><th>Passenger</th><th>Phone</th><th>Total Rides</th><th>Total Spent</th></tr></thead>
+    <tbody>${
+      topPassengersList.length > 0
+        ? renderRows(topPassengersList.map((p, idx) => [idx + 1, p.name || '-', p.phone || '-', p.totalRides ?? 0, formatINR(p.totalSpent ?? 0)]))
+        : '<tr><td colspan="5">No passenger data found.</td></tr>'
+    }</tbody>
+  </table>
+</body>
+</html>`;
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const cleanup = () => {
+      if (iframe.parentNode) {
+        iframe.parentNode.removeChild(iframe);
+      }
+    };
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!doc || !iframe.contentWindow) {
+      cleanup();
+      toast.error('Unable to open PDF print view');
+      return;
+    }
+
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    iframe.contentWindow.onafterprint = cleanup;
+    setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      setTimeout(cleanup, 1500);
+    }, 150);
+  };
+
   // Tabs across the top (Overview only)
   const tabs = [
     { id: 'Overview', label: 'Overview', iconSrc: overviewBarIcon },
@@ -258,43 +422,15 @@ export default function ReportsAnalytics() {
             variant="emerald"
           />
 
-          {/* Export Button */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setExportOpen(!exportOpen)}
-              className="h-10 px-4 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs sm:text-sm font-black shadow-xs flex items-center gap-2 cursor-pointer transition-colors"
-            >
-              <Download className="w-4 h-4" />
-              <span>Export</span>
-              <ChevronDown className="w-3.5 h-3.5" />
-            </button>
-
-            {exportOpen && (
-              <div className="absolute right-0 mt-1.5 w-40 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-30 space-y-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    alert('Exporting PDF Report...');
-                    setExportOpen(false);
-                  }}
-                  className="w-full text-left px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 rounded-xl flex items-center gap-2"
-                >
-                  <FileText className="w-3.5 h-3.5 text-rose-500" /> Export PDF
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    alert('Exporting CSV / Excel...');
-                    setExportOpen(false);
-                  }}
-                  className="w-full text-left px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 rounded-xl flex items-center gap-2"
-                >
-                  <Download className="w-3.5 h-3.5 text-emerald-600" /> Export CSV / Excel
-                </button>
-              </div>
-            )}
-          </div>
+          {/* Export PDF Button */}
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            className="h-10 px-4 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs sm:text-sm font-black shadow-xs flex items-center gap-2 cursor-pointer transition-colors"
+          >
+            <Download className="w-4 h-4" />
+            <span>Export PDF</span>
+          </button>
         </div>
       </div>
 
@@ -386,97 +522,126 @@ export default function ReportsAnalytics() {
                 </p>
               </div>
             </div>
-
-            {/* Daily / Weekly / Monthly Switch */}
-            <div className="flex items-center bg-slate-100 p-1 rounded-xl text-xs font-bold text-slate-700">
-              {['Daily', 'Weekly', 'Monthly'].map((range) => (
-                <button
-                  key={range}
-                  type="button"
-                  onClick={() => setTrendRange(range)}
-                  className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
-                    trendRange === range
-                      ? 'bg-emerald-700 text-white font-extrabold shadow-2xs'
-                      : 'hover:text-black'
-                  }`}
-                >
-                  {range}
-                </button>
-              ))}
-            </div>
           </div>
 
-          {/* SVG Line Chart with Gradient and Tooltip Pill */}
-          <div className="relative w-full h-56 pt-2 select-none">
-            <div className="absolute right-3 top-3 bg-emerald-700 text-white text-[11px] font-black px-2.5 py-0.5 rounded-md shadow-xs flex items-center gap-1 z-10">
-              {isLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : `${rideTrendConfig.totalRides} Rides`}
+          {/* SVG Line Chart with Gradient & Left-Side Y Axis (0, 50, 100, 200, 500) */}
+          <div className="relative w-full pt-1 select-none">
+            <div className="relative w-full h-52">
+              {hoveredTrendPoint && (
+                <div
+                  className="absolute z-20 pointer-events-none -translate-x-1/2 -translate-y-full bg-emerald-700 text-white px-2.5 py-1.5 rounded-lg shadow-lg text-[10px] leading-tight font-semibold whitespace-nowrap"
+                  style={{
+                    left: `${(hoveredTrendPoint.x / 650) * 100}%`,
+                    top: `${Math.max(28, (hoveredTrendPoint.y / 190) * 100 - 4)}%`,
+                  }}
+                >
+                  <div className="font-bold text-[10.5px] mb-0.5">{hoveredTrendPoint.date}</div>
+                  <div>Completed: {hoveredTrendPoint.completed}</div>
+                  <div>Published: {hoveredTrendPoint.published}</div>
+                  <div>Cancelled: {hoveredTrendPoint.cancelled}</div>
+                </div>
+              )}
+
+              <svg
+                className="w-full h-full overflow-visible"
+                viewBox="0 0 650 190"
+                preserveAspectRatio="none"
+              >
+                <defs>
+                  <linearGradient id="rideTrendGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#16a34a" stopOpacity="0.32" />
+                    <stop offset="100%" stopColor="#16a34a" stopOpacity="0.03" />
+                  </linearGradient>
+                </defs>
+
+                {/* Horizontal Grid Guide Lines */}
+                {rideTrendConfig.ticks.map((t) => (
+                  <line
+                    key={t.val}
+                    x1="40"
+                    y1={t.y}
+                    x2="630"
+                    y2={t.y}
+                    stroke={t.val === 0 ? '#cbd5e1' : '#f1f5f9'}
+                    strokeWidth={t.val === 0 ? '1.5' : '1'}
+                  />
+                ))}
+
+                {/* Left Vertical Y-Axis Line */}
+                <line x1="40" y1="20" x2="40" y2="170" stroke="#cbd5e1" strokeWidth="1.5" />
+
+                {/* Left-Side Y Axis Labels: 500, 200, 100, 50, 0 */}
+                {rideTrendConfig.ticks.map((t) => (
+                  <text
+                    key={t.val}
+                    x="32"
+                    y={t.y + 4}
+                    fontSize="11"
+                    fontWeight="700"
+                    fill="#64748b"
+                    textAnchor="end"
+                  >
+                    {t.val}
+                  </text>
+                ))}
+
+                {rideTrendConfig.polygon && (
+                  <polygon
+                    points={rideTrendConfig.polygon}
+                    fill="url(#rideTrendGrad)"
+                  />
+                )}
+
+                {rideTrendConfig.polyline && (
+                  <polyline
+                    points={rideTrendConfig.polyline}
+                    fill="none"
+                    stroke="#16a34a"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                )}
+
+                {hoveredTrendPoint && (
+                  <line
+                    x1={hoveredTrendPoint.x}
+                    y1="25"
+                    x2={hoveredTrendPoint.x}
+                    y2="170"
+                    stroke="#16a34a"
+                    strokeWidth="1.2"
+                    strokeDasharray="3 3"
+                    pointerEvents="none"
+                  />
+                )}
+
+                {rideTrendConfig.points.map((pt, idx) => {
+                  const isHovered = hoveredTrendPoint?.x === pt.x;
+                  return (
+                    <g
+                      key={idx}
+                      className="cursor-pointer"
+                      onMouseEnter={() => setHoveredTrendPoint(pt)}
+                      onMouseLeave={() => setHoveredTrendPoint(null)}
+                    >
+                      <circle cx={pt.x} cy={pt.y} r="10" fill="transparent" />
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={isHovered ? '5' : '3.8'}
+                        fill="#ffffff"
+                        stroke="#16a34a"
+                        strokeWidth={isHovered ? '2.8' : '2.2'}
+                      />
+                    </g>
+                  );
+                })}
+              </svg>
             </div>
 
-            <svg
-              className="w-full h-full overflow-visible"
-              viewBox="0 0 650 180"
-              preserveAspectRatio="none"
-            >
-              <defs>
-                <linearGradient id="rideTrendGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#16a34a" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="#16a34a" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
-
-              {/* Grid Horizontal Guide Lines */}
-              {[30, 60, 90, 120, 150].map((y) => (
-                <line
-                  key={y}
-                  x1="40"
-                  y1={y}
-                  x2="640"
-                  y2={y}
-                  stroke="#f1f5f9"
-                  strokeWidth="1"
-                />
-              ))}
-
-              {/* Y Axis Labels */}
-              {[35, 65, 95, 125, 155, 175].map((y, idx) => (
-                <text key={y} x="10" y={y} fontSize="10" fill="#94a3b8" fontWeight="600">
-                  {rideTrendConfig.yLabels[idx] ?? 0}
-                </text>
-              ))}
-
-              {rideTrendConfig.polygon && (
-                <polygon
-                  points={rideTrendConfig.polygon}
-                  fill="url(#rideTrendGrad)"
-                />
-              )}
-
-              {rideTrendConfig.polyline && (
-                <polyline
-                  points={rideTrendConfig.polyline}
-                  fill="none"
-                  stroke="#16a34a"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              )}
-
-              {rideTrendConfig.points.map((pt, idx) => (
-                <circle
-                  key={idx}
-                  cx={pt.x}
-                  cy={pt.y}
-                  r={idx === rideTrendConfig.points.length - 1 ? '4.5' : '3.5'}
-                  fill={idx === rideTrendConfig.points.length - 1 ? '#16a34a' : '#ffffff'}
-                  stroke={idx === rideTrendConfig.points.length - 1 ? '#ffffff' : '#16a34a'}
-                  strokeWidth="2"
-                />
-              ))}
-            </svg>
-
-            {/* X Axis Labels */}
-            <div className="flex items-center justify-between pl-8 pr-2 pt-1 text-[10px] font-semibold text-slate-500">
+            {/* X Axis Date Labels (Bottom) */}
+            <div className="flex items-center justify-between pl-10 pr-4 pt-1 text-[11px] font-bold text-slate-600">
               {rideTrendItems.length > 0 ? (
                 rideTrendItems.map((d, i) => <span key={i}>{d.date}</span>)
               ) : (

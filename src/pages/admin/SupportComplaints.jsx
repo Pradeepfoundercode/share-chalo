@@ -25,7 +25,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Download,
   Filter
 } from 'lucide-react';
 import { getSupportTicketsApi } from '../../services/support.services';
@@ -712,15 +711,6 @@ export default function SupportComplaints() {
             >
               <Filter className="w-4 h-4 fill-black" />
               <span>Apply</span>
-            </button>
-
-            {/* Export Button */}
-            <button
-              type="button"
-              className="flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-bold text-black bg-[#fed011] hover:bg-amber-400 rounded-xl shadow-xs transition-all cursor-pointer w-full sm:w-auto shrink-0 whitespace-nowrap"
-            >
-              <Download className="w-4 h-4" />
-              <span>Export</span>
             </button>
           </div>
         </div>

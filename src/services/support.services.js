@@ -31,3 +31,8 @@ export const getSupportTicketByIdApi = async (ticketId) => {
   const { data } = await API.get(`/admins/support-tickets/${ticketId}`);
   return data;
 };
+
+export const updateSupportTicketApi = async (ticketId, payload) => {
+  const { data } = await API.patch(`/admins/support-tickets/${ticketId}`, payload);
+  return data;
+};

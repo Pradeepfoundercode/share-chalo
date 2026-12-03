@@ -453,7 +453,7 @@ export default function PassengerDetails() {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch pr-14">
+          <div className="grid grid-cols-1 md:grid-cols-12 -4 items-stretch pr-14">
             {/* 1. Passenger Profile Info (col-span-5) */}
             <div className="md:col-span-5 flex items-start gap-4">
               <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden shrink-0 shadow-xs bg-slate-100 border border-slate-200">

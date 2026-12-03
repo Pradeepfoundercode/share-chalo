@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import {
   User,
   Phone,
@@ -26,11 +27,15 @@ import {
   MessageSquare,
   MapPin,
   ChevronDown,
-  RefreshCw
+  RefreshCw,
+  ImageOff
 } from 'lucide-react';
 import { complaintsList } from '../../data/supportData';
 import DetailsHeader from '../../components/common/DetailsHeader';
-import { getSupportTicketByIdApi } from '../../services/support.services';
+import {
+  getSupportTicketByIdApi,
+  updateSupportTicketApi,
+} from '../../services/support.services';
 
 export default function ComplaintDetails() {
   const { id } = useParams();
@@ -142,15 +147,52 @@ export default function ComplaintDetails() {
   }, [apiData, cleanId]);
 
   // Action status and remarks state
+  const queryClient = useQueryClient();
   const [ticketStatus, setTicketStatus] = useState('Open');
   const [adminRemarks, setAdminRemarks] = useState('');
-  const [successToast, setSuccessToast] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [complaint?.user?.avatar]);
 
   useEffect(() => {
     if (complaint?.ticketStatus) {
       setTicketStatus(complaint.ticketStatus);
     }
-  }, [complaint?.ticketStatus]);
+    if (complaint?.adminResponse != null) {
+      setAdminRemarks(complaint.adminResponse);
+    }
+  }, [complaint?.ticketStatus, complaint?.adminResponse]);
+
+  const updateMutation = useMutation({
+    mutationFn: (payload) => updateSupportTicketApi(cleanId, payload),
+    onSuccess: (res, variables) => {
+      toast.success(res?.message || 'Complaint status updated successfully!');
+      queryClient.setQueryData(['admin-support-ticket', cleanId], (old) => {
+        if (res?.data) {
+          return { ...(old || {}), ...res, data: res.data };
+        }
+        if (!old) return old;
+        const prevData = old.data || old.ticket || old;
+        const updatedData = {
+          ...prevData,
+          status: variables.status,
+          adminResponse: variables.adminResponse,
+        };
+        if (old.data) return { ...old, data: updatedData };
+        if (old.ticket) return { ...old, ticket: updatedData };
+        return updatedData;
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['admin-support-tickets'],
+        refetchType: 'none',
+      });
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.message || 'Failed to update support ticket');
+    },
+  });
 
   // Status badge styling
   const renderStatusBadge = (status) => {
@@ -194,19 +236,27 @@ export default function ComplaintDetails() {
 
   const handleUpdateTicket = (e) => {
     e.preventDefault();
-    setSuccessToast(true);
-    setTimeout(() => setSuccessToast(false), 3000);
+    const trimmedResponse = adminRemarks.trim();
+    if (!trimmedResponse) {
+      toast.error('Please enter admin response');
+      return;
+    }
+
+    const statusMap = {
+      Open: 'open',
+      'In Progress': 'in_progress',
+      Resolved: 'resolved',
+      Closed: 'closed',
+    };
+
+    updateMutation.mutate({
+      status: statusMap[ticketStatus] || 'open',
+      adminResponse: trimmedResponse,
+    });
   };
 
   return (
     <div className="space-y-4 pb-12">
-      {/* Toast Notification */}
-      {successToast && (
-        <div className="fixed top-5 right-5 z-50 bg-emerald-600 text-white px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 text-xs font-bold animate-in fade-in slide-in-from-top-2">
-          <CheckCircle2 className="w-4 h-4" />
-          Complaint status updated successfully!
-        </div>
-      )}
 
       {/* =========================================================
           REUSABLE DETAILS HEADER BAR
@@ -219,31 +269,30 @@ export default function ComplaintDetails() {
         ]}
       />
 
-      {/* Main 2-Column Layout (Left 8 cols, Right 4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* =========================================================
-            LEFT COLUMN (8 cols): User Card, Complaint Info, Ride Details, Attachments
-            ========================================================= */}
-        <div className="lg:col-span-8 space-y-4">
+      {/* Main Content Cards */}
+      <div className="space-y-4">
           {/* 1. User Header Card */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center gap-4 shadow-2xs">
-            <div className="w-14 h-14 sm:w-15 sm:h-15 rounded-full border-2 border-amber-300 p-0.5 shrink-0 overflow-hidden bg-amber-50 flex items-center justify-center">
-              {complaint.user?.avatar ? (
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border-2 border-amber-300 p-0.5 shrink-0 overflow-hidden bg-amber-50 flex items-center justify-center">
+              {complaint.user?.avatar && !avatarError ? (
                 <img
                   src={complaint.user.avatar}
                   alt={complaint.user?.name || 'User'}
+                  onError={() => setAvatarError(true)}
                   className="w-full h-full object-cover rounded-full"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                  }}
                 />
               ) : (
-                <User className="w-6 h-6 text-slate-400" />
+                <div className="flex flex-col items-center justify-center text-center px-1.5 w-full">
+                  <ImageOff className="w-5 h-5 text-slate-400 shrink-0 mb-0.5" />
+                  <span className="text-[10px] leading-tight font-semibold text-slate-500 truncate w-full">
+                    {complaint.user?.name || 'User'}
+                  </span>
+                </div>
               )}
             </div>
 
             <div className="flex-1 min-w-[200px]">
-              <div className="flex flex-wrap items-center gap-2.5 mb-1">
+              <div className="flex flex-wrap items-center gap-2.5 mb-1.5">
                 <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
                   {complaint.user?.name || 'User'}
                 </h2>
@@ -253,16 +302,15 @@ export default function ComplaintDetails() {
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm sm:text-[15px] text-slate-600 font-medium">
+              <div className="flex flex-col gap-1 text-sm sm:text-[15px] text-slate-600 font-medium">
                 <span className="flex items-center gap-1.5">
-                  <Phone className="w-4 h-4 text-slate-500" />
+                  <Phone className="w-4 h-4 text-slate-500 shrink-0" />
                   <span className="font-bold text-slate-800">
                     {complaint.user?.phone || '-'}
                   </span>
                 </span>
-                <span className="text-slate-300">|</span>
                 <span className="flex items-center gap-1.5">
-                  <Mail className="w-4 h-4 text-slate-500" />
+                  <Mail className="w-4 h-4 text-slate-500 shrink-0" />
                   <span className="font-bold text-slate-800">
                     {complaint.user?.email || '-'}
                   </span>
@@ -285,6 +333,12 @@ export default function ComplaintDetails() {
               <div className="sm:col-span-3 font-bold text-slate-500 flex items-center">Ticket ID</div>
               <div className="sm:col-span-9 font-black text-slate-900 font-mono text-base">
                 {complaint.ticketId}
+              </div>
+
+              {/* Status */}
+              <div className="sm:col-span-3 font-bold text-slate-500 flex items-center">Status</div>
+              <div className="sm:col-span-9 flex items-center">
+                {renderStatusBadge(complaint.ticketStatus)}
               </div>
 
               {/* Category */}
@@ -406,113 +460,6 @@ export default function ComplaintDetails() {
               ))}
             </div>
           </div>
-        </div>
-
-        {/* =========================================================
-            RIGHT COLUMN (4 cols): Ticket Status, Timeline, Admin Remarks
-            ========================================================= */}
-        <div className="lg:col-span-4 space-y-4">
-          {/* 1. Ticket Status Card */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <Tag className="w-5 h-5 text-amber-500 shrink-0" />
-                <h3 className="text-base sm:text-[17px] font-black text-slate-900">Ticket Status</h3>
-              </div>
-              {renderStatusBadge(ticketStatus)}
-            </div>
-
-            <div className="space-y-2 text-sm sm:text-[14.5px]">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 font-bold">Created On</span>
-                <span className="font-black text-slate-900 flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-slate-400" />
-                  {complaint.createdOn}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 font-bold">Last Updated</span>
-                <span className="font-black text-slate-900 flex items-center gap-1.5">
-                  <Clock className="w-4 h-4 text-slate-400" />
-                  {complaint.lastUpdated}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 font-bold">User Type</span>
-                <span className="font-black text-slate-900 flex items-center gap-1.5">
-                  <User className="w-4 h-4 text-slate-400" />
-                  {complaint.userType}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 font-bold">Priority</span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-900 font-black text-xs sm:text-sm">
-                  <Flag className="w-3.5 h-3.5 text-amber-700" />
-                  {complaint.priority}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* 2. Conversation / Activity Timeline Card */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-3">
-            <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
-              <MessageSquare className="w-5 h-5 text-amber-500 shrink-0" />
-              <h3 className="text-base sm:text-[17px] font-black text-slate-900">
-                Activity Timeline
-              </h3>
-            </div>
-
-            <div className="relative pl-5 space-y-3.5 border-l-2 border-slate-100 ml-2">
-              {complaint.timeline?.map((step) => {
-                let dotBg = 'bg-slate-300';
-                if (step.color === 'yellow') dotBg = 'bg-amber-400';
-                if (step.color === 'blue') dotBg = 'bg-sky-500';
-                if (step.color === 'green') dotBg = 'bg-emerald-500';
-
-                return (
-                  <div key={step.id} className="relative">
-                    {/* Dot on timeline */}
-                    <span
-                      className={`absolute -left-[27px] top-1 w-3.5 h-3.5 rounded-full border-2 border-white shadow-xs ${dotBg}`}
-                    ></span>
-
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h4 className="text-sm font-black text-slate-900">
-                          {step.title}
-                        </h4>
-                        <p className="text-xs sm:text-[13px] font-semibold text-slate-500 mt-0.5 leading-snug">
-                          {step.description}
-                        </p>
-                      </div>
-                      <div className="text-right text-xs text-slate-400 whitespace-nowrap font-bold">
-                        <div>{step.date}</div>
-                        <div>{step.time}</div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 3. Admin Remarks Card Notice */}
-          <div className="bg-[#fffdf0] border border-amber-200/80 rounded-2xl p-3 sm:p-3.5 shadow-2xs flex items-start gap-2.5">
-            <div className="w-6 h-6 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center text-sm font-black shrink-0 mt-0.5">
-              !
-            </div>
-            <div>
-              <h4 className="text-sm sm:text-[15px] font-black text-slate-900">Admin Remarks</h4>
-              <p className="text-xs sm:text-[13px] text-slate-600 mt-0.5 font-medium leading-relaxed">
-                Add your response, update the status and resolve this complaint.
-              </p>
-            </div>
-          </div>
-        </div>
       </div>
 
       {/* =========================================================
@@ -550,10 +497,10 @@ export default function ComplaintDetails() {
               </div>
             </div>
 
-            {/* Admin Remarks / Resolution Textarea */}
+            {/* Admin Response Input */}
             <div className="lg:col-span-9">
               <label className="block text-xs sm:text-sm font-black text-slate-800 mb-1">
-                Admin Remarks / Resolution <span className="text-rose-500">*</span>
+                Admin Response <span className="text-rose-500">*</span>
               </label>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5 sm:gap-3">
                 <div className="flex-1">
@@ -561,7 +508,7 @@ export default function ComplaintDetails() {
                     type="text"
                     value={adminRemarks}
                     onChange={(e) => setAdminRemarks(e.target.value)}
-                    placeholder="Enter your response or resolution here..."
+                    placeholder="Enter your response here..."
                     className="w-full h-11 px-4 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-amber-400 shadow-2xs"
                   />
                 </div>
@@ -569,10 +516,11 @@ export default function ComplaintDetails() {
                 {/* Yellow Update Ticket Button */}
                 <button
                   type="submit"
-                  className="h-11 px-6 rounded-xl bg-[#fed011] hover:bg-amber-400 text-black text-sm font-black flex items-center justify-center gap-2 cursor-pointer shadow-xs transition-colors shrink-0"
+                  disabled={updateMutation.isPending}
+                  className="h-11 px-6 rounded-xl bg-[#fed011] hover:bg-amber-400 disabled:opacity-60 text-black text-sm font-black flex items-center justify-center gap-2 cursor-pointer shadow-xs transition-colors shrink-0"
                 >
                   <Send className="w-4.5 h-4.5" />
-                  <span>Update Ticket</span>
+                  <span>{updateMutation.isPending ? 'Updating...' : 'Update Ticket'}</span>
                 </button>
               </div>
             </div>
