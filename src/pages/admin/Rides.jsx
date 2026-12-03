@@ -675,7 +675,6 @@ export default function Rides() {
             <thead>
               <tr className="bg-[#feea98]/60 text-slate-900 font-black border-b border-amber-200/60 text-sm sm:text-base">
                 <th className="py-2.5 px-3.5 text-center w-12 whitespace-nowrap">#</th>
-                <th className="py-2.5 px-3.5 whitespace-nowrap">Ride ID</th>
                 <th className="py-2.5 px-3.5 whitespace-nowrap">Route (From → To)</th>
                 <th className="py-2.5 px-3.5 whitespace-nowrap">Ride Date & Time</th>
                 <th className="py-2.5 px-3.5 whitespace-nowrap">Vehicle</th>
@@ -691,7 +690,7 @@ export default function Rides() {
             <tbody className="divide-y divide-slate-100 text-[13px] font-bold text-slate-700">
               {isLoading ? (
                 <tr>
-                  <td colSpan={12} className="py-12 text-center">
+                  <td colSpan={11} className="py-12 text-center">
                     <div className="flex items-center justify-center gap-2 text-slate-500 font-semibold text-sm">
                       <Loader2 className="w-5 h-5 animate-spin text-amber-500" />
                       <span>Loading rides...</span>
@@ -700,7 +699,7 @@ export default function Rides() {
                 </tr>
               ) : filteredRides.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-12 text-center text-slate-400 font-semibold text-sm">
+                  <td colSpan={11} className="py-12 text-center text-slate-400 font-semibold text-sm">
                     No rides found matching your filters.
                   </td>
                 </tr>
@@ -712,14 +711,9 @@ export default function Rides() {
                       onClick={() => navigate(`/rides/${ride.id || ride.rideId}`)}
                       className="hover:bg-amber-50/40 transition-colors cursor-pointer"
                     >
-                      {/* 1. Index */}
+                      {/* 1. Ride ID */}
                       <td className="py-2 px-2.5 pl-4 text-center text-slate-900 font-bold whitespace-nowrap">
-                        {index + 1}
-                      </td>
-
-                      {/* 2. Ride ID */}
-                      <td className="py-2 px-3 font-bold text-slate-900 whitespace-nowrap">
-                        {ride.rideId}
+                        {ride.rideId ?? ride.id ?? index + 1}
                       </td>
 
                       {/* 3. Route */}

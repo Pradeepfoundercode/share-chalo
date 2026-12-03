@@ -770,10 +770,11 @@ export default function PassengerDetails() {
             ========================================================= */}
         <div className="flex items-center gap-2 pt-1 border-b border-slate-200 pb-2">
           <button
+            type="button"
             onClick={() => setActiveTab('booking')}
-            className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all cursor-pointer whitespace-nowrap ${activeTab === 'booking'
-              ? 'bg-[#fed011] text-black shadow-xs'
-              : 'bg-white text-slate-700 hover:bg-slate-50 font-bold'
+            className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-colors cursor-pointer whitespace-nowrap outline-none focus:outline-none focus-visible:outline-none border ${activeTab === 'booking'
+              ? 'bg-[#fed011] text-black border-transparent shadow-xs'
+              : 'bg-white text-slate-700 hover:bg-slate-50 border-slate-200/70 font-bold'
               }`}
           >
             <Calendar className="w-4 h-4 text-black stroke-[2.4]" />
@@ -781,10 +782,11 @@ export default function PassengerDetails() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('payment')}
-            className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm transition-all cursor-pointer whitespace-nowrap ${activeTab === 'payment'
-              ? 'bg-[#fed011] text-black font-bold shadow-xs'
-              : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/70 font-bold'
+            className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-colors cursor-pointer whitespace-nowrap outline-none focus:outline-none focus-visible:outline-none border ${activeTab === 'payment'
+              ? 'bg-[#fed011] text-black border-transparent shadow-xs'
+              : 'bg-white text-slate-700 hover:bg-slate-50 border-slate-200/70 font-bold'
               }`}
           >
             <CreditCard className="w-4 h-4 text-slate-800 stroke-[2.2]" />

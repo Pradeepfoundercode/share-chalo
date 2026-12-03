@@ -692,7 +692,7 @@ export default function Drivers() {
 
                       {/* Driver ID */}
                       <td className="py-2.5 px-4 font-bold text-slate-700 whitespace-nowrap text-sm">
-                        #{id}
+                        {id}
                       </td>
 
                       {/* Mobile */}
