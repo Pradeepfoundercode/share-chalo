@@ -26,12 +26,12 @@ export default function VehicleBusDetailsTab({ driver }) {
     }
     const labelMap = {
       front: 'Front View',
-      rear: isBus ? 'Rear / Side View' : 'Rear View',
-      left: isBus ? 'Side Profile' : 'Side View',
+      rear: 'Rear View',
+      left: 'Left View',
+      right: 'Right View',
+      interior: 'Interior View',
       side: 'Side View',
-      interior: isBus ? 'Passenger Interior' : 'Dashboard',
-      dashboard: 'Dashboard',
-      right: isBus ? 'Driver Cockpit' : 'Interior Seats',
+      dashboard: 'Dashboard View',
     };
     return Object.entries(raw)
       .filter(([_, url]) => url && typeof url === 'string' && url.trim().length > 0)
@@ -69,7 +69,7 @@ export default function VehicleBusDetailsTab({ driver }) {
               <div className="grid grid-cols-12 gap-1.5">
                 <span className="col-span-5 text-slate-700 font-bold">Vehicle Type</span>
                 <span className="col-span-1 text-slate-400">:</span>
-                <span className="col-span-6 text-black font-bold">{driver.vehicleType || '-'}</span>
+                <span className="col-span-6 text-black font-bold">{driver.vehicleCategory || driver.vehicleType || '-'}</span>
               </div>
 
               <div className="grid grid-cols-12 gap-1.5">
@@ -152,23 +152,19 @@ export default function VehicleBusDetailsTab({ driver }) {
       {/* =========================================================
           ROW 2: Bus / Vehicle Photos (Full-Width Card)
           ========================================================= */}
-      <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
-        {/* Header */}
-        <div className="flex items-center gap-2 pb-1 border-b border-slate-100">
-          <div className="w-8 h-8 flex items-center justify-center shrink-0">
-            <img src={vehiclePhotoIcon} alt="Vehicle Photos" className="w-full h-full object-contain" />
+      {vehiclePhotoList.length > 0 && (
+        <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
+          {/* Header */}
+          <div className="flex items-center gap-2 pb-1 border-b border-slate-100">
+            <div className="w-8 h-8 flex items-center justify-center shrink-0">
+              <img src={vehiclePhotoIcon} alt="Vehicle Photos" className="w-full h-full object-contain" />
+            </div>
+            <h3 className="text-sm sm:text-base font-black text-black">
+              {isBus ? 'Bus Photos' : 'Vehicle Photos'}
+            </h3>
           </div>
-          <h3 className="text-sm sm:text-base font-black text-black">
-            {isBus ? 'Bus Photos' : 'Vehicle Photos'}
-          </h3>
-        </div>
 
-        {/* Vehicle Photos Grid */}
-        {vehiclePhotoList.length === 0 ? (
-          <p className="py-6 text-center text-xs sm:text-sm font-semibold text-slate-400">
-            No photos available.
-          </p>
-        ) : (
+          {/* Vehicle Photos Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5 pt-1">
             {vehiclePhotoList.map((item, idx) => (
               <div
@@ -187,8 +183,8 @@ export default function VehicleBusDetailsTab({ driver }) {
               </div>
             ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Lightbox / Modal for Photo Viewing */}
       {previewPhoto && (

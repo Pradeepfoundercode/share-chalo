@@ -317,9 +317,9 @@ export default function Passengers() {
       {/* =========================================================
           SEARCH & CONTROLS FILTER BAR
           ========================================================= */}
-      <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-gray-100 shadow-2xs flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-3 sm:gap-2.5">
+      <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-gray-100 shadow-2xs flex flex-col xl:flex-row items-stretch xl:items-end justify-between gap-3 sm:gap-2.5">
         {/* Search by Name or Mobile Number */}
-        <div className="relative w-full lg:max-w-md">
+        <div className="relative w-full xl:max-w-sm 2xl:max-w-md">
           <Search className="w-4.5 h-4.5 sm:w-5 sm:h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
             type="text"
@@ -332,7 +332,7 @@ export default function Passengers() {
         </div>
 
         {/* Dropdowns Group */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5 sm:gap-2 w-full lg:w-auto">
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-end gap-2.5 sm:gap-2 w-full xl:w-auto">
           {/* Account Status */}
           <div className="relative w-full sm:w-42">
             <label className="block text-xs font-bold text-slate-700 mb-1">

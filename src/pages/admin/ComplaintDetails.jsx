@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -118,9 +118,25 @@ export default function ComplaintDetails() {
 
   // Action status and remarks state
   const queryClient = useQueryClient();
+  const statusDropdownRef = useRef(null);
   const [ticketStatus, setTicketStatus] = useState('Open');
+  const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
   const [adminRemarks, setAdminRemarks] = useState('');
   const [avatarError, setAvatarError] = useState(false);
+
+  const isAlreadyResolved =
+    complaint?.ticketStatus === 'Resolved' ||
+    String(complaint?.status || '').toLowerCase() === 'resolved';
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (statusDropdownRef.current && !statusDropdownRef.current.contains(event.target)) {
+        setStatusDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   useEffect(() => {
     setAvatarError(false);
@@ -206,6 +222,7 @@ export default function ComplaintDetails() {
 
   const handleUpdateTicket = (e) => {
     e.preventDefault();
+    if (isAlreadyResolved) return;
     const trimmedResponse = adminRemarks.trim();
     if (!trimmedResponse) {
       toast.error('Please enter admin response');
@@ -473,25 +490,69 @@ export default function ComplaintDetails() {
 
         <form onSubmit={handleUpdateTicket} className="space-y-3.5">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
-            {/* Update Status Dropdown */}
-            <div className="lg:col-span-3">
+            {/* Custom Update Status Dropdown */}
+            <div className="lg:col-span-3" ref={statusDropdownRef}>
               <label className="block text-xs sm:text-sm font-black text-slate-800 mb-1">
                 Update Status <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
-                <select
-                  value={ticketStatus}
-                  onChange={(e) => setTicketStatus(e.target.value)}
-                  className="w-full h-11 pl-3.5 pr-8 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 appearance-none focus:outline-none focus:border-amber-400 shadow-2xs cursor-pointer"
+                <button
+                  type="button"
+                  disabled={isAlreadyResolved}
+                  onClick={() => setStatusDropdownOpen((prev) => !prev)}
+                  className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 flex items-center justify-between focus:outline-none focus:border-amber-400 shadow-2xs cursor-pointer disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                 >
-                  <option value="Open">● Open</option>
-                  <option value="In Progress">● In Progress</option>
-                  <option value="Resolved">● Resolved</option>
-                  <option value="Closed">● Closed</option>
-                </select>
-                <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500">
-                  <ChevronDown className="w-4 h-4 text-slate-500" />
-                </div>
+                  <span className="flex items-center gap-2 truncate">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        ticketStatus === 'Open'
+                          ? 'bg-rose-500'
+                          : ticketStatus === 'In Progress'
+                          ? 'bg-blue-500'
+                          : ticketStatus === 'Resolved'
+                          ? 'bg-emerald-600'
+                          : 'bg-purple-600'
+                      }`}
+                    />
+                    <span>{ticketStatus}</span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-slate-500 transition-transform ${
+                      statusDropdownOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {statusDropdownOpen && !isAlreadyResolved && (
+                  <div className="absolute left-0 right-0 bottom-full mb-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-40 space-y-0.5">
+                    {[
+                      { label: 'Open', dot: 'bg-rose-500' },
+                      { label: 'In Progress', dot: 'bg-blue-500' },
+                      { label: 'Resolved', dot: 'bg-emerald-600' },
+                      { label: 'Closed', dot: 'bg-purple-600' },
+                    ].map((opt) => {
+                      const isSelected = ticketStatus === opt.label;
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          onClick={() => {
+                            setTicketStatus(opt.label);
+                            setStatusDropdownOpen(false);
+                          }}
+                          className={`w-full text-left px-3 py-2 rounded-xl text-[13px] font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#fed011] text-black shadow-2xs font-bold'
+                              : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                          }`}
+                        >
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${opt.dot}`} />
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -506,16 +567,17 @@ export default function ComplaintDetails() {
                     type="text"
                     value={adminRemarks}
                     onChange={(e) => setAdminRemarks(e.target.value)}
+                    disabled={isAlreadyResolved}
                     placeholder="Enter your response here..."
-                    className="w-full h-11 px-4 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-amber-400 shadow-2xs"
+                    className="w-full h-11 px-4 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-amber-400 shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                   />
                 </div>
 
                 {/* Yellow Update Ticket Button */}
                 <button
                   type="submit"
-                  disabled={updateMutation.isPending}
-                  className="h-11 px-6 rounded-xl bg-[#fed011] hover:bg-amber-400 disabled:opacity-60 text-black text-sm font-black flex items-center justify-center gap-2 cursor-pointer shadow-xs transition-colors shrink-0"
+                  disabled={updateMutation.isPending || isAlreadyResolved}
+                  className="h-11 px-6 rounded-xl bg-[#fed011] hover:bg-amber-400 disabled:opacity-50 disabled:hover:bg-[#fed011] disabled:cursor-not-allowed text-black text-sm font-black flex items-center justify-center gap-2 cursor-pointer shadow-xs transition-colors shrink-0"
                 >
                   <Send className="w-4.5 h-4.5" />
                   <span>{updateMutation.isPending ? 'Updating...' : 'Update Ticket'}</span>

@@ -189,10 +189,10 @@ export default function ColorTab() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-      {/* ----------------- LEFT: Color List (col-span-8) ----------------- */}
-      <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3 sm:p-5 space-y-3.5">
+      {/* ----------------- LEFT: Color List (col-span-7 / xl:col-span-8) ----------------- */}
+      <div className="lg:col-span-7 xl:col-span-8 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3 sm:p-5 space-y-3.5">
         {/* Header + Search + Add Color */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <div>
             <h2 className="text-lg sm:text-2xl font-bold text-black leading-tight">
               Color List
@@ -202,9 +202,9 @@ export default function ColorTab() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex items-center gap-2 w-full xl:w-auto">
             {/* Search input */}
-            <div className="relative flex-1 sm:flex-none">
+            <div className="relative flex-1 xl:flex-none">
               <Search className="w-4 h-4 sm:w-4.5 sm:h-4.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               <input
                 type="text"
@@ -214,7 +214,7 @@ export default function ColorTab() {
                   setSearchTerm(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="w-full sm:w-56 pl-9 pr-3 py-2 bg-slate-50 border border-slate-200/90 rounded-xl text-[13px] font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-amber-400"
+                className="w-full xl:w-56 pl-9 pr-3 py-2 bg-slate-50 border border-slate-200/90 rounded-xl text-[13px] font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-amber-400"
               />
             </div>
 
@@ -385,7 +385,7 @@ export default function ColorTab() {
       {/* ----------------- RIGHT: Add/Edit Color Form (col-span-4) ----------------- */}
       <div
         id="color-form"
-        className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3 sm:p-5 space-y-3.5"
+        className="lg:col-span-5 xl:col-span-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3 sm:p-5 space-y-3.5"
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2">
@@ -499,7 +499,7 @@ export default function ColorTab() {
           <button
             onClick={handleSaveColor}
             disabled={!colorName.trim() || isSaving}
-            className="flex-1 py-2.5 px-3 bg-[#fed011] hover:bg-amber-400 disabled:opacity-50 disabled:cursor-not-allowed text-black text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-2xs cursor-pointer"
+            className="flex-1 py-2.5 px-3 bg-[#fed011] hover:bg-amber-400 disabled:opacity-50 disabled:cursor-not-allowed text-black text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap transition-all shadow-2xs cursor-pointer"
           >
             <Save className="w-4 h-4 sm:w-4.5 sm:h-4.5 stroke-[2.2]" />
             <span>

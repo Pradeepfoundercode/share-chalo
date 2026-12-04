@@ -327,9 +327,9 @@ export default function Rides() {
       {/* =========================================================
           2. SEARCH & DROPDOWN FILTERS BAR
           ========================================================= */}
-      <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-gray-100 shadow-2xs flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-2.5">
+      <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-gray-100 shadow-2xs flex flex-col xl:flex-row items-stretch xl:items-end justify-between gap-2.5">
         {/* Search by Ride ID, Driver, Vehicle Number or Route */}
-        <div className="relative flex-1 min-w-[240px] max-w-md max-sm:max-w-full">
+        <div className="relative flex-1 min-w-0 max-w-full xl:max-w-sm 2xl:max-w-md">
           <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
             type="text"

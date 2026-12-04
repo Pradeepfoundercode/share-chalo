@@ -151,14 +151,14 @@ export default function KycDocumentsTab({ driver }) {
         status: 'Approved',
         previewImg: driver.pucCertificateUrl || '',
       },
-    ];
+    ].filter((doc) => doc.previewImg && String(doc.previewImg).trim().length > 0);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
       {/* =========================================================
-          LEFT CARD: KYC Documents (Driver) - col-span-6
+          LEFT CARD: KYC Documents (Driver) - col-span-6 (or full width if no vehicle docs)
           ========================================================= */}
-      <div className="lg:col-span-6 bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-4">
+      <div className={`${vehicleDocs.length > 0 ? 'lg:col-span-6' : 'lg:col-span-12'} bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-4`}>
         {/* Card Header */}
         <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
           <div className="w-5 h-5 sm:w-5.5 sm:h-5.5 flex items-center justify-center shrink-0">
@@ -251,95 +251,97 @@ export default function KycDocumentsTab({ driver }) {
       </div>
 
       {/* =========================================================
-          RIGHT CARD: Vehicle Documents - col-span-6
+          RIGHT CARD: Vehicle Documents - col-span-6 (Only if API has vehicle docs)
           ========================================================= */}
-      <div className="lg:col-span-6 bg-white rounded-2xl p-4 sm:p-4.5 border border-slate-200/80 shadow-xs space-y-2.5">
-        {/* Card Header */}
-        <div className="flex items-center gap-2.5 pb-1.5 border-b border-slate-100">
-          <div className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center shrink-0">
-            <img src={vehicleDocumentIcon} alt="Vehicle Documents" className="w-full h-full object-contain" />
-          </div>
-          <h3 className="text-sm sm:text-base font-black text-black">
-            Vehicle Documents
-          </h3>
-        </div>
-
-        {/* List of Vehicle Documents */}
-        <div className="space-y-2.5 sm:space-y-2 pt-0.5">
-          {vehicleDocs.map((doc) => (
-            <div
-              key={doc.id}
-              className="flex flex-col sm:flex-row sm:items-center justify-between p-3 sm:p-2.5 rounded-xl border border-slate-200/80 bg-slate-50/60 hover:border-slate-300 transition-all gap-2 sm:gap-2.5"
-            >
-              {/* Top/Left preview + text */}
-              <div className="flex items-center gap-3 min-w-0 w-full">
-                {/* Thumbnail Preview */}
-                <div className="shrink-0 w-14 h-10 sm:w-16 sm:h-11 rounded-lg sm:rounded-xl overflow-hidden border border-slate-200 bg-white shadow-2xs flex items-center justify-center p-0.5">
-                  <img
-                    src={doc.previewImg}
-                    alt={doc.title}
-                    className="w-full h-full object-contain rounded-md"
-                  />
-                </div>
-
-                {/* Details */}
-                <div className="space-y-0.5 min-w-0 flex-1">
-                  <h4 className="text-sm sm:text-base font-black text-black leading-tight truncate">
-                    {doc.title}
-                  </h4>
-
-                  {doc.subtitle && (
-                    <p className="text-[11px] sm:text-[13px] font-bold text-slate-800 truncate">
-                      {doc.subtitle}
-                    </p>
-                  )}
-
-                  {doc.detail1 && (
-                    <p className="text-[11px] sm:text-[13px] font-semibold text-slate-700 leading-tight truncate">
-                      {doc.detail1}
-                    </p>
-                  )}
-
-                  {doc.detail2 && (
-                    <p className="text-[10px] sm:text-[11px] font-medium text-slate-500 leading-tight truncate">
-                      {doc.detail2}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Bottom/Right Action buttons (View & Download only) */}
-              <div className="flex items-center justify-end w-full sm:w-auto pt-2 sm:pt-0 mt-1 sm:mt-0 border-t sm:border-0 border-slate-200/50 shrink-0 gap-2">
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => doc.previewImg && setPreviewPhoto({ img: doc.previewImg, title: doc.title })}
-                    disabled={!doc.previewImg}
-                    className={`p-1.5 rounded-full transition-colors ${doc.previewImg
-                      ? 'hover:bg-slate-200/60 text-slate-600 hover:text-black cursor-pointer'
-                      : 'text-slate-300 cursor-not-allowed'
-                      }`}
-                    title={doc.previewImg ? 'View Document' : 'No document image available'}
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                  </button>
-
-                  <button
-                    onClick={() => doc.previewImg && handleDownload(doc.previewImg, doc.title)}
-                    disabled={!doc.previewImg}
-                    className={`p-1.5 rounded-full transition-colors ${doc.previewImg
-                      ? 'hover:bg-slate-200/60 text-slate-600 hover:text-black cursor-pointer'
-                      : 'text-slate-300 cursor-not-allowed'
-                      }`}
-                    title={doc.previewImg ? 'Download Document' : 'No document available to download'}
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
+      {vehicleDocs.length > 0 && (
+        <div className="lg:col-span-6 bg-white rounded-2xl p-4 sm:p-4.5 border border-slate-200/80 shadow-xs space-y-2.5">
+          {/* Card Header */}
+          <div className="flex items-center gap-2.5 pb-1.5 border-b border-slate-100">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center shrink-0">
+              <img src={vehicleDocumentIcon} alt="Vehicle Documents" className="w-full h-full object-contain" />
             </div>
-          ))}
+            <h3 className="text-sm sm:text-base font-black text-black">
+              Vehicle Documents
+            </h3>
+          </div>
+
+          {/* List of Vehicle Documents */}
+          <div className="space-y-2.5 sm:space-y-2 pt-0.5">
+            {vehicleDocs.map((doc) => (
+              <div
+                key={doc.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between p-3 sm:p-2.5 rounded-xl border border-slate-200/80 bg-slate-50/60 hover:border-slate-300 transition-all gap-2 sm:gap-2.5"
+              >
+                {/* Top/Left preview + text */}
+                <div className="flex items-center gap-3 min-w-0 w-full">
+                  {/* Thumbnail Preview */}
+                  <div className="shrink-0 w-14 h-10 sm:w-16 sm:h-11 rounded-lg sm:rounded-xl overflow-hidden border border-slate-200 bg-white shadow-2xs flex items-center justify-center p-0.5">
+                    <img
+                      src={doc.previewImg}
+                      alt={doc.title}
+                      className="w-full h-full object-contain rounded-md"
+                    />
+                  </div>
+
+                  {/* Details */}
+                  <div className="space-y-0.5 min-w-0 flex-1">
+                    <h4 className="text-sm sm:text-base font-black text-black leading-tight truncate">
+                      {doc.title}
+                    </h4>
+
+                    {doc.subtitle && (
+                      <p className="text-[11px] sm:text-[13px] font-bold text-slate-800 truncate">
+                        {doc.subtitle}
+                      </p>
+                    )}
+
+                    {doc.detail1 && (
+                      <p className="text-[11px] sm:text-[13px] font-semibold text-slate-700 leading-tight truncate">
+                        {doc.detail1}
+                      </p>
+                    )}
+
+                    {doc.detail2 && (
+                      <p className="text-[10px] sm:text-[11px] font-medium text-slate-500 leading-tight truncate">
+                        {doc.detail2}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Bottom/Right Action buttons (View & Download only) */}
+                <div className="flex items-center justify-end w-full sm:w-auto pt-2 sm:pt-0 mt-1 sm:mt-0 border-t sm:border-0 border-slate-200/50 shrink-0 gap-2">
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => doc.previewImg && setPreviewPhoto({ img: doc.previewImg, title: doc.title })}
+                      disabled={!doc.previewImg}
+                      className={`p-1.5 rounded-full transition-colors ${doc.previewImg
+                        ? 'hover:bg-slate-200/60 text-slate-600 hover:text-black cursor-pointer'
+                        : 'text-slate-300 cursor-not-allowed'
+                        }`}
+                      title={doc.previewImg ? 'View Document' : 'No document image available'}
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                    </button>
+
+                    <button
+                      onClick={() => doc.previewImg && handleDownload(doc.previewImg, doc.title)}
+                      disabled={!doc.previewImg}
+                      className={`p-1.5 rounded-full transition-colors ${doc.previewImg
+                        ? 'hover:bg-slate-200/60 text-slate-600 hover:text-black cursor-pointer'
+                        : 'text-slate-300 cursor-not-allowed'
+                        }`}
+                      title={doc.previewImg ? 'Download Document' : 'No document available to download'}
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Full Preview Modal (Exact match to Pending Verification View) */}
       {previewPhoto && (

@@ -430,9 +430,9 @@ export default function RideDetails() {
                 <span>{ride.driver.phone}</span>
               </div>
               {ride.driver.email !== '-' && (
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-                  <Mail className="w-3.5 h-3.5 text-slate-400" />
-                  <span className="truncate max-w-[200px]">{ride.driver.email}</span>
+                <div className="flex items-start gap-1.5 text-xs font-semibold text-slate-500">
+                  <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                  <span className="break-all">{ride.driver.email}</span>
                 </div>
               )}
             </div>
@@ -566,9 +566,9 @@ export default function RideDetails() {
               <div className={`w-10 h-10 rounded-lg ${c.iconBg} flex items-center justify-center shrink-0`}>
                 <img src={c.icon} alt={c.label} className="w-6 h-6 object-contain" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs font-bold text-slate-600">{c.label}</p>
-                <h4 className="text-lg sm:text-xl font-black text-black mt-0.5">{c.value}</h4>
+                <h4 className="text-sm sm:text-base font-black text-black mt-0.5 whitespace-nowrap">{c.value}</h4>
               </div>
             </div>
           ))}

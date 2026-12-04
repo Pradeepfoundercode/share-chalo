@@ -177,36 +177,13 @@ export default function SeatLayoutTab({ driver }) {
                 {/* Main Passenger Deck (Inner Border Frame) */}
                 <div className="flex-1 ml-2 sm:ml-3 max-sm:ml-2 border border-slate-300 max-sm:border-[1px] rounded-2xl max-sm:rounded-xl p-2 sm:p-3 max-sm:p-1.5 flex flex-col justify-between gap-6 sm:gap-8 max-sm:gap-3 bg-[#fafbfc]/50">
 
-                  {/* Top Row: Left Side Seats */}
-                  <div
-                    className="grid gap-1 sm:gap-1.5 max-sm:gap-0.5 w-full"
-                    style={{ gridTemplateColumns: `repeat(${rowCount}, minmax(0, 1fr))` }}
-                  >
-                    {topRows.map((col) => (
-                      <div key={`col-top-${col.num}`} className="flex gap-0.5 sm:gap-1 max-sm:gap-0.5">
-                        {col.seats.map((seat) => (
-                          <div
-                            key={seat}
-                            className="flex-1 h-9 sm:h-12 max-sm:h-7 rounded-lg max-sm:rounded-[3px] bg-[#bbf7d0] border border-[#22c55e] text-slate-900 font-black text-[9px] sm:text-[11px] max-sm:text-[8px] max-sm:px-0 flex items-center justify-center shadow-2xs hover:scale-105 transition-transform cursor-pointer"
-                          >
-                            {seat}
-                          </div>
-                        ))}
-                        {col.seats.length < topPerRow &&
-                          Array.from({ length: topPerRow - col.seats.length }).map((__, emptyIdx) => (
-                            <div key={`empty-top-${col.num}-${emptyIdx}`} className="flex-1 h-9 sm:h-12 max-sm:h-7" />
-                          ))}
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Bottom Row: Right Side Seats */}
+                  {/* Top Row: Right Side Seats */}
                   <div
                     className="grid gap-1 sm:gap-1.5 max-sm:gap-0.5 w-full"
                     style={{ gridTemplateColumns: `repeat(${rowCount}, minmax(0, 1fr))` }}
                   >
                     {bottomRows.map((col) => (
-                      <div key={`col-bot-${col.num}`} className="flex gap-0.5 sm:gap-1 max-sm:gap-0.5">
+                      <div key={`col-top-${col.num}`} className="flex gap-0.5 sm:gap-1 max-sm:gap-0.5">
                         {col.seats.map((seat) => (
                           <div
                             key={seat}
@@ -217,6 +194,29 @@ export default function SeatLayoutTab({ driver }) {
                         ))}
                         {col.seats.length < botPerRow &&
                           Array.from({ length: botPerRow - col.seats.length }).map((__, emptyIdx) => (
+                            <div key={`empty-top-${col.num}-${emptyIdx}`} className="flex-1 h-9 sm:h-12 max-sm:h-7" />
+                          ))}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Bottom Row: Left Side Seats */}
+                  <div
+                    className="grid gap-1 sm:gap-1.5 max-sm:gap-0.5 w-full"
+                    style={{ gridTemplateColumns: `repeat(${rowCount}, minmax(0, 1fr))` }}
+                  >
+                    {topRows.map((col) => (
+                      <div key={`col-bot-${col.num}`} className="flex gap-0.5 sm:gap-1 max-sm:gap-0.5">
+                        {col.seats.map((seat) => (
+                          <div
+                            key={seat}
+                            className="flex-1 h-9 sm:h-12 max-sm:h-7 rounded-lg max-sm:rounded-[3px] bg-[#bbf7d0] border border-[#22c55e] text-slate-900 font-black text-[9px] sm:text-[11px] max-sm:text-[8px] max-sm:px-0 flex items-center justify-center shadow-2xs hover:scale-105 transition-transform cursor-pointer"
+                          >
+                            {seat}
+                          </div>
+                        ))}
+                        {col.seats.length < topPerRow &&
+                          Array.from({ length: topPerRow - col.seats.length }).map((__, emptyIdx) => (
                             <div key={`empty-bot-${col.num}-${emptyIdx}`} className="flex-1 h-9 sm:h-12 max-sm:h-7" />
                           ))}
                       </div>

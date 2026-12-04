@@ -325,9 +325,9 @@ export default function Vehicles() {
       {/* =========================================================
           FILTER BAR (Search input + 3 Dropdown Filters + Reset)
           ========================================================= */}
-      <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-gray-100 shadow-2xs flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-3 sm:gap-2.5">
+      <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-gray-100 shadow-2xs flex flex-col xl:flex-row items-stretch xl:items-end justify-between gap-3 sm:gap-2.5">
         {/* Left: Search input */}
-        <div className="relative w-full lg:max-w-md">
+        <div className="relative w-full xl:max-w-sm 2xl:max-w-md">
           <Search className="w-4.5 h-4.5 sm:w-5 sm:h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
             type="text"

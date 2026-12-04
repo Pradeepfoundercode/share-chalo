@@ -24,7 +24,7 @@ import {
 import carCutout from '../../assets/common/White Compact Hatchback Car Cutout.png';
 
 // Bus Specific Images
-import steeringWheelIcon from '../../assets/drivers/Bold Black Steering Wheel Icon.png';
+import BusSeatLayout from '../../components/common/BusSeatLayout';
 import coachBusCutout from '../../assets/common/Share_Chalo_Modern_Coach_Bus.png';
 
 import privateCarIcon from '../../assets/common/private-car.svg';
@@ -186,7 +186,7 @@ export default function DriverDetails() {
 
       // Vehicle Info
       vehicleCategory: vehicle.vehicleCategory || '-',
-      vehicleType: vehicle.vehicleTypeName || vehicle.vehicleCategory || '-',
+      vehicleType: vehicle.vehicleCategory || vehicle.vehicleTypeName || '-',
       regNo: vehicle.registrationNumber || '-',
       plate: vehicle.registrationNumber || '-',
       brand: vehicle.vehicleBrandName || '-',
@@ -292,6 +292,24 @@ export default function DriverDetails() {
       }));
   }, [driver.photos, isBus]);
 
+  const vehicleDocList = useMemo(() => {
+    const docLabelMap = {
+      rcUrl: 'RC (Registration Certificate)',
+      insuranceUrl: 'Insurance',
+      permitUrl: 'Commercial Permit',
+      fitnessCertificateUrl: 'Fitness Certificate',
+      pucCertificateUrl: 'PUC (Pollution Under Control)',
+      routePermitUrl: 'Route Permit',
+    };
+    return Object.entries(driver.documents || {})
+      .filter(([_, url]) => url && typeof url === 'string' && url.trim().length > 0)
+      .map(([key, url]) => ({
+        name: docLabelMap[key] || key.replace(/Url$/i, '').replace(/([A-Z])/g, ' $1').trim(),
+        status: 'Approved',
+        url,
+      }));
+  }, [driver.documents]);
+
   // Active tab state
   const [activeTab, setActiveTab] = useState('personal');
   const [previewPhoto, setPreviewPhoto] = useState(null);
@@ -365,9 +383,9 @@ export default function DriverDetails() {
       {/* =========================================================
           TOP DRIVER PROFILE CARD (White Rounded Box)
           ========================================================= */}
-      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs grid grid-cols-1 md:grid-cols-12 items-start md:items-center gap-5 sm:gap-6 mb-5">
-        {/* Left Column (Driver Profile): 5 cols */}
-        <div className="md:col-span-5 flex items-center gap-4 sm:gap-5 shrink-0">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs grid grid-cols-1 xl:grid-cols-12 items-start xl:items-center gap-4 sm:gap-5 xl:gap-6 mb-5">
+        {/* Left Column (Driver Profile): full width below xl, 5 cols on xl */}
+        <div className="xl:col-span-5 flex items-center gap-4 sm:gap-5 min-w-0">
           <div className="w-22 h-22 sm:w-26 sm:h-26 rounded-2xl overflow-hidden shrink-0 shadow-xs border border-slate-200 bg-slate-50 flex items-center justify-center">
             <img
               src={driver.avatar}
@@ -415,67 +433,69 @@ export default function DriverDetails() {
           </div>
         </div>
 
-        {/* Center Column (Vehicle & Member Since): 4 cols with left border */}
-        <div className="md:col-span-4 md:border-l md:border-slate-200 md:pl-8 space-y-2.5">
-          {/* Vehicle Type & Reg */}
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 flex items-center justify-center shrink-0">
-              {isBus ? (
-                <img
-                  src={commercialBusIcon}
-                  alt="Commercial Bus"
-                  className="w-full h-full object-contain"
-                />
-              ) : (
-                <img
-                  src={privateCarIcon}
-                  alt="Rent a driver"
-                  className="w-full h-full object-contain"
-                />
-              )}
+        {/* Center + Right Wrapper: 1 row (3 items) on tablet/1024px, 2 columns on xl */}
+        <div className="xl:col-span-7 sm:pt-3 sm:border-t sm:border-slate-100 xl:pt-0 xl:border-t-0 xl:border-l xl:border-slate-200 xl:pl-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 xl:grid xl:grid-cols-7 xl:gap-6">
+          {/* Center Column (Vehicle & Member Since) */}
+          <div className="xl:col-span-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 xl:flex-col xl:items-start xl:gap-2.5">
+            {/* Vehicle Type & Reg */}
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center shrink-0">
+                {isBus ? (
+                  <img
+                    src={commercialBusIcon}
+                    alt="Commercial Bus"
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <img
+                    src={privateCarIcon}
+                    alt="Rent a driver"
+                    className="w-full h-full object-contain"
+                  />
+                )}
+              </div>
+              <div>
+                <p className="text-sm sm:text-base font-black text-black leading-tight">
+                  {driver.vehicleType}
+                </p>
+                <p className="text-xs sm:text-[13px] text-slate-600 font-medium mt-0.5 whitespace-nowrap">
+                  Reg. No.: {driver.regNo || driver.plate}
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-base font-black text-black leading-tight">
-                {driver.vehicleType}
-              </p>
-              <p className="text-xs sm:text-[13px] text-slate-600 font-medium mt-0.5">
-                Reg. No.: {driver.regNo || driver.plate}
+
+            {/* Member Since */}
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center shrink-0">
+                <img
+                  src={memberSinceIcon}
+                  alt="Member Since"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <p className="text-xs sm:text-[13px] text-slate-700 font-medium leading-tight whitespace-nowrap">
+                Member Since:{' '}
+                <span className="font-semibold text-slate-900">
+                  {driver.memberSince || '-'}
+                </span>
               </p>
             </div>
           </div>
 
-          {/* Member Since */}
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 flex items-center justify-center shrink-0">
-              <img
-                src={memberSinceIcon}
-                alt="Member Since"
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <p className="text-xs sm:text-[13px] text-slate-700 font-medium leading-tight">
-              Member Since:{' '}
-              <span className="font-semibold text-slate-900">
-                {driver.memberSince || '-'}
-              </span>
-            </p>
-          </div>
-        </div>
-
-        {/* Right Column: Verified & Approved Badge (3 cols) */}
-        <div className="md:col-span-3 flex items-center justify-start md:justify-end shrink-0">
-          {/* Verified & Approved Badge */}
-          <div className="flex items-center gap-3 px-4 py-2.5 bg-[#f0fdf4] border border-[#bbf7d0] rounded-xl">
-            <div className="w-7 h-7 rounded-full bg-[#16a34a] flex items-center justify-center text-white shrink-0 shadow-2xs">
-              <Check className="w-4 h-4 stroke-[3]" />
-            </div>
-            <div>
-              <p className="text-sm font-black text-slate-900 leading-tight whitespace-nowrap">
-                Verified &amp; Approved
-              </p>
-              <p className="text-xs text-slate-600 font-medium mt-0.5 whitespace-nowrap">
-                On: {driver.approvalDate || '-'}
-              </p>
+          {/* Right Column: Verified & Approved Badge */}
+          <div className="xl:col-span-3 flex items-center justify-start sm:justify-end shrink-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 px-3.5 sm:px-4 py-2 sm:py-2.5 bg-[#f0fdf4] border border-[#bbf7d0] rounded-xl">
+              <div className="w-6.5 h-6.5 sm:w-7 sm:h-7 rounded-full bg-[#16a34a] flex items-center justify-center text-white shrink-0 shadow-2xs">
+                <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[3]" />
+              </div>
+              <div>
+                <p className="text-xs sm:text-sm font-black text-slate-900 leading-tight whitespace-nowrap">
+                  Verified &amp; Approved
+                </p>
+                <p className="text-[11px] sm:text-xs text-slate-600 font-medium mt-0.5 whitespace-nowrap">
+                  On: {driver.approvalDate || '-'}
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -487,45 +507,45 @@ export default function DriverDetails() {
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-slate-200 pb-2 mb-5">
         <button
           onClick={() => setActiveTab('personal')}
-          className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-black text-sm sm:text-base transition-all cursor-pointer whitespace-nowrap ${activeTab === 'personal'
+          className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 xl:px-6 py-2 sm:py-2.5 rounded-xl font-black text-xs sm:text-sm xl:text-base transition-all cursor-pointer whitespace-nowrap ${activeTab === 'personal'
             ? 'bg-[#fed011] text-black shadow-xs'
             : 'bg-white text-slate-700 hover:bg-slate-50 font-bold'
             }`}
         >
-          <img src={passengersIcon} alt="Personal Details" className="w-5 h-5 object-contain shrink-0" />
+          <img src={passengersIcon} alt="Personal Details" className="w-4 h-4 sm:w-5 sm:h-5 object-contain shrink-0" />
           <span>Personal Details</span>
         </button>
 
         <button
           onClick={() => setActiveTab('kyc')}
-          className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm sm:text-base transition-all cursor-pointer whitespace-nowrap ${activeTab === 'kyc'
+          className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 xl:px-6 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm xl:text-base transition-all cursor-pointer whitespace-nowrap ${activeTab === 'kyc'
             ? 'bg-[#fed011] text-black font-black shadow-xs'
             : 'bg-white text-slate-700 hover:bg-slate-50 font-bold'
             }`}
         >
-          <img src={kycTabIcon} alt="KYC & Documents" className="w-6.5 h-6.5 object-contain shrink-0" />
+          <img src={kycTabIcon} alt="KYC & Documents" className="w-5 h-5 sm:w-6 sm:h-6 xl:w-6.5 xl:h-6.5 object-contain shrink-0" />
           <span>KYC &amp; Documents</span>
         </button>
 
         <button
           onClick={() => setActiveTab('vehicle')}
-          className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm sm:text-base transition-all cursor-pointer whitespace-nowrap ${activeTab === 'vehicle'
+          className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 xl:px-6 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm xl:text-base transition-all cursor-pointer whitespace-nowrap ${activeTab === 'vehicle'
             ? 'bg-[#fed011] text-black font-black shadow-xs'
             : 'bg-white text-slate-700 hover:bg-slate-50 font-bold'
             }`}
         >
-          <img src={vehicleBusTabIcon} alt="Vehicle Details" className="w-6 h-6 object-contain shrink-0" />
+          <img src={vehicleBusTabIcon} alt="Vehicle Details" className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0" />
           <span>Vehicle Details</span>
         </button>
 
         <button
           onClick={() => setActiveTab('history')}
-          className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm sm:text-base transition-all cursor-pointer whitespace-nowrap ${activeTab === 'history'
+          className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 xl:px-6 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm xl:text-base transition-all cursor-pointer whitespace-nowrap ${activeTab === 'history'
             ? 'bg-[#fed011] text-black font-black shadow-xs'
             : 'bg-white text-slate-700 hover:bg-slate-50 font-bold'
             }`}
         >
-          <img src={rideHistoryTabIcon} alt="Ride History" className="w-6 h-6 object-contain shrink-0" />
+          <img src={rideHistoryTabIcon} alt="Ride History" className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0" />
           <span>Ride History</span>
         </button>
       </div>
@@ -703,40 +723,42 @@ export default function DriverDetails() {
               {/* Row 2: Bus Photos (col-span-7) + Seat Layout (col-span-5) in the SAME ROW! */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                 {/* Bus Photos (col-span-7) */}
-                <div className="lg:col-span-7 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-                      <div className="w-8 h-8 flex items-center justify-center shrink-0">
-                        <img src={vehiclePhotoIcon} alt="Bus Photos" className="w-full h-full object-contain" />
-                      </div>
-                      <h3 className="text-sm font-black text-black">
-                        Bus Photos
-                      </h3>
-                    </div>
-
-                    <div className="grid grid-cols-5 gap-2 pt-2">
-                      {vehiclePhotoList.map((item, idx) => (
-                        <div
-                          key={idx}
-                          onClick={() => setPreviewPhoto(item)}
-                          className="group relative rounded-xl overflow-hidden border border-slate-200 bg-slate-50 aspect-4/3 flex items-center justify-center cursor-pointer hover:border-amber-400 hover:shadow-xs transition-all shadow-2xs"
-                        >
-                          <img
-                            src={item.img}
-                            alt={item.label}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          />
-                          <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-                            <Eye className="w-5 h-5" />
-                          </div>
+                {vehiclePhotoList.length > 0 && (
+                  <div className="lg:col-span-7 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                        <div className="w-8 h-8 flex items-center justify-center shrink-0">
+                          <img src={vehiclePhotoIcon} alt="Bus Photos" className="w-full h-full object-contain" />
                         </div>
-                      ))}
+                        <h3 className="text-sm font-black text-black">
+                          Bus Photos
+                        </h3>
+                      </div>
+
+                      <div className="grid grid-cols-5 gap-2 pt-2">
+                        {vehiclePhotoList.map((item, idx) => (
+                          <div
+                            key={idx}
+                            onClick={() => setPreviewPhoto(item)}
+                            className="group relative rounded-xl overflow-hidden border border-slate-200 bg-slate-50 aspect-4/3 flex items-center justify-center cursor-pointer hover:border-amber-400 hover:shadow-xs transition-all shadow-2xs"
+                          >
+                            <img
+                              src={item.img}
+                              alt={item.label}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                            <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                              <Eye className="w-5 h-5" />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
 
                 {/* Seat Layout (45 Seater) (col-span-5) */}
-                <div className="lg:col-span-5 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+                <div className={`${vehiclePhotoList.length > 0 ? 'lg:col-span-5' : 'lg:col-span-12'} bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between`}>
                   <div>
                     <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
                       <div className="w-8 h-8 flex items-center justify-center shrink-0">
@@ -748,144 +770,59 @@ export default function DriverDetails() {
                     </div>
 
                     {/* Floor map with steering and seats */}
-                    {(() => {
-                      const layoutParts = String(driver.seatArrangement || '2x2')
-                        .replace(/\s+/g, '')
-                        .toLowerCase()
-                        .split(/[x×]/)
-                        .map((n) => Number(n))
-                        .filter((n) => n > 0);
-                      const topPerRow = layoutParts[0] || 2;
-                      const botPerRow = layoutParts[1] || 2;
-                      const rowCount = Number(driver.totalRows) > 0
-                        ? Number(driver.totalRows)
-                        : Math.max(
-                            1,
-                            Math.ceil((Number(driver.totalSeats) || 40) / (topPerRow + botPerRow))
-                          );
-                      const leftTotal = Number(driver.leftSideSeats) > 0
-                        ? Number(driver.leftSideSeats)
-                        : rowCount * topPerRow;
-                      const rightTotal = Number(driver.rightSideSeats) > 0
-                        ? Number(driver.rightSideSeats)
-                        : rowCount * botPerRow;
-
-                      return (
-                        <div className="bg-[#fafbfc] border border-slate-200/80 rounded-2xl p-2.5 sm:p-3 flex items-center gap-3 mt-2">
-                          <div className="shrink-0 flex items-center justify-center pr-2 border-r border-slate-200">
-                            <img
-                              src={steeringWheelIcon}
-                              alt="Steering Wheel"
-                              className="w-7 h-7 object-contain opacity-90"
-                            />
-                          </div>
-
-                          <div className="flex-1 flex flex-col gap-1 overflow-x-auto no-scrollbar py-0.5">
-                            {Array.from({ length: topPerRow }).map((_, subRowIdx) => (
-                              <div key={`top-${subRowIdx}`} className="flex gap-1.5">
-                                {Array.from({ length: rowCount }).map((__, colIdx) => {
-                                  const seatIndex = colIdx * topPerRow + subRowIdx;
-                                  return seatIndex < leftTotal ? (
-                                    <div
-                                      key={`t-${subRowIdx}-${colIdx}`}
-                                      className="w-3.5 h-3.5 rounded-[3px] bg-slate-300 border border-slate-400/60 shrink-0"
-                                    />
-                                  ) : (
-                                    <div key={`t-empty-${subRowIdx}-${colIdx}`} className="w-3.5 h-3.5 shrink-0" />
-                                  );
-                                })}
-                              </div>
-                            ))}
-                            <div className="h-1.5" />
-                            {Array.from({ length: botPerRow }).map((_, subRowIdx) => (
-                              <div key={`bot-${subRowIdx}`} className="flex gap-1.5">
-                                {Array.from({ length: rowCount }).map((__, colIdx) => {
-                                  const seatIndex = colIdx * botPerRow + subRowIdx;
-                                  return seatIndex < rightTotal ? (
-                                    <div
-                                      key={`b-${subRowIdx}-${colIdx}`}
-                                      className="w-3.5 h-3.5 rounded-[3px] bg-slate-300 border border-slate-400/60 shrink-0"
-                                    />
-                                  ) : (
-                                    <div key={`b-empty-${subRowIdx}-${colIdx}`} className="w-3.5 h-3.5 shrink-0" />
-                                  );
-                                })}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })()}
+                    <BusSeatLayout
+                      seatArrangement={driver.seatArrangement}
+                      totalRows={driver.totalRows}
+                      leftSideSeats={driver.leftSideSeats}
+                      rightSideSeats={driver.rightSideSeats}
+                      totalSeats={driver.totalSeats}
+                      className="mt-2"
+                    />
                   </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Row 3: Vehicle Documents (6 Cards Grid Matching Screenshot 1) */}
-          <div className="bg-white rounded-2xl p-4 sm:p-4.5 border border-slate-200/80 shadow-xs space-y-2.5">
-            <div className="flex items-center gap-2.5 pb-1 border-b border-slate-100">
-              <div className="w-7 h-7 flex items-center justify-center shrink-0">
-                <img src={vehicleDocumentIcon} alt="Vehicle Documents" className="w-full h-full object-contain" />
+          {/* Row 3: Vehicle Documents */}
+          {vehicleDocList.length > 0 && (
+            <div className="bg-white rounded-2xl p-4 sm:p-4.5 border border-slate-200/80 shadow-xs space-y-2.5">
+              <div className="flex items-center gap-2.5 pb-1 border-b border-slate-100">
+                <div className="w-7 h-7 flex items-center justify-center shrink-0">
+                  <img src={vehicleDocumentIcon} alt="Vehicle Documents" className="w-full h-full object-contain" />
+                </div>
+                <h3 className="text-sm font-black text-black">
+                  Vehicle Documents
+                </h3>
               </div>
-              <h3 className="text-sm font-black text-black">
-                Vehicle Documents
-              </h3>
-            </div>
 
-            {(() => {
-              const docLabelMap = {
-                rcUrl: 'RC (Registration Certificate)',
-                insuranceUrl: 'Insurance',
-                permitUrl: 'Commercial Permit',
-                fitnessCertificateUrl: 'Fitness Certificate',
-                pucCertificateUrl: 'PUC (Pollution Under Control)',
-                routePermitUrl: 'Route Permit',
-              };
-              const vehicleDocList = Object.entries(driver.documents || {})
-                .filter(([_, url]) => url && typeof url === 'string' && url.trim().length > 0)
-                .map(([key, url]) => ({
-                  name: docLabelMap[key] || key.replace(/Url$/i, '').replace(/([A-Z])/g, ' $1').trim(),
-                  url,
-                }));
-
-              if (vehicleDocList.length === 0) {
-                return (
-                  <p className="py-4 text-center text-xs font-semibold text-slate-400">
-                    No vehicle documents available.
-                  </p>
-                );
-              }
-
-              return (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-1">
-                  {vehicleDocList.map((doc, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => setPreviewPhoto({ img: doc.url, label: doc.name })}
-                      className="group relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 cursor-pointer hover:border-amber-400 hover:shadow-sm transition-all shadow-2xs flex flex-col"
-                    >
-                      <div className="relative w-full h-24 sm:h-26 bg-slate-100 overflow-hidden">
-                        <img
-                          src={doc.url}
-                          alt={doc.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                        <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-                          <Eye className="w-5 h-5" />
-                        </div>
-                      </div>
-                      <div className="px-2.5 py-2 bg-white border-t border-slate-100 text-center">
-                        <span className="text-xs font-bold text-slate-900 leading-tight line-clamp-1">
-                          {doc.name}
-                        </span>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-1">
+                {vehicleDocList.map((doc, idx) => (
+                  <div
+                    key={idx}
+                    onClick={() => setPreviewPhoto({ img: doc.url, label: doc.name })}
+                    className="group relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 cursor-pointer hover:border-amber-400 hover:shadow-sm transition-all shadow-2xs flex flex-col"
+                  >
+                    <div className="relative w-full h-24 sm:h-26 bg-slate-100 overflow-hidden">
+                      <img
+                        src={doc.url}
+                        alt={doc.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                      <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                        <Eye className="w-5 h-5" />
                       </div>
                     </div>
-                  ))}
-                </div>
-              );
-            })()}
-          </div>
+                    <div className="px-2.5 py-2 bg-white border-t border-slate-100 text-center">
+                      <span className="text-xs font-bold text-slate-900 leading-tight line-clamp-1">
+                        {doc.name}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         /* =========================================================
@@ -1017,94 +954,81 @@ export default function DriverDetails() {
               </div>
             </div>
 
-            {/* 2. Vehicle Photos (5 Thumbnails) */}
-            <div className="bg-white rounded-2xl p-4 sm:p-4.5 border border-slate-200/80 shadow-xs space-y-2">
-              <div className="flex items-center gap-2.5 pb-1 border-b border-slate-100">
-                <div className="w-8 h-8 flex items-center justify-center shrink-0">
-                  <img src={vehiclePhotoIcon} alt="Vehicle Photos" className="w-full h-full object-contain" />
-                </div>
-                <h3 className="text-base font-black text-black">Vehicle Photos</h3>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-0.5">
-                {vehiclePhotoList.map((item, idx) => (
-                  <div
-                    key={idx}
-                    onClick={() => setPreviewPhoto(item)}
-                    className="group relative rounded-xl overflow-hidden border border-slate-200 bg-slate-50 aspect-video sm:aspect-square flex items-center justify-center cursor-pointer hover:border-amber-400 hover:shadow-xs transition-all shadow-2xs"
-                  >
-                    <img
-                      src={item.img}
-                      alt={item.label}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-                      <Eye className="w-5 h-5" />
-                    </div>
+            {/* 2. Vehicle Photos */}
+            {vehiclePhotoList.length > 0 && (
+              <div className="bg-white rounded-2xl p-4 sm:p-4.5 border border-slate-200/80 shadow-xs space-y-2">
+                <div className="flex items-center gap-2.5 pb-1 border-b border-slate-100">
+                  <div className="w-8 h-8 flex items-center justify-center shrink-0">
+                    <img src={vehiclePhotoIcon} alt="Vehicle Photos" className="w-full h-full object-contain" />
                   </div>
-                ))}
-              </div>
-            </div>
-
-            {/* 3. Vehicle Documents (3 Horizontal Rows with Eye button - Matching Screenshot 2) */}
-            <div className="bg-white rounded-2xl p-4 sm:p-4.5 border border-slate-200/80 shadow-xs space-y-2">
-              <div className="flex items-center gap-2.5 pb-1 border-b border-slate-100">
-                <div className="w-8 h-8 flex items-center justify-center shrink-0">
-                  <img src={vehicleDocumentIcon} alt="Vehicle Documents" className="w-full h-full object-contain" />
+                  <h3 className="text-base font-black text-black">Vehicle Photos</h3>
                 </div>
-                <h3 className="text-base font-black text-black">Vehicle Documents</h3>
-              </div>
 
-              <div className="space-y-1.5 pt-0.5">
-                {(driver.vehicleType === 'Commercial Car'
-                  ? [
-                    { name: 'RC (Registration Certificate)', status: 'Approved', url: driver.rcUrl },
-                    { name: 'Insurance', status: 'Approved', url: driver.insuranceUrl },
-                    { name: 'PUC (Pollution Under Control)', status: 'Approved', url: driver.pucCertificateUrl },
-                    { name: 'Commercial Permit', status: 'Approved', url: driver.permitUrl },
-                    { name: 'Fitness Certificate', status: 'Approved', url: driver.fitnessCertificateUrl },
-                  ]
-                  : [
-                    { name: 'RC (Registration Certificate)', status: 'Approved', url: driver.rcUrl },
-                    { name: 'Insurance', status: 'Approved', url: driver.insuranceUrl },
-                    { name: 'PUC (Pollution Under Control)', status: 'Approved', url: driver.pucCertificateUrl },
-                  ]
-                ).map((doc, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between py-2 px-3 rounded-xl border border-slate-200/80 hover:border-slate-300 bg-slate-50/60 transition-all"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="p-1.5 bg-indigo-50 border border-indigo-100 rounded-lg text-indigo-600">
-                        <FileText className="w-3.5 h-3.5" />
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-0.5">
+                  {vehiclePhotoList.map((item, idx) => (
+                    <div
+                      key={idx}
+                      onClick={() => setPreviewPhoto(item)}
+                      className="group relative rounded-xl overflow-hidden border border-slate-200 bg-slate-50 aspect-video sm:aspect-square flex items-center justify-center cursor-pointer hover:border-amber-400 hover:shadow-xs transition-all shadow-2xs"
+                    >
+                      <img
+                        src={item.img}
+                        alt={item.label}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                      <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                        <Eye className="w-5 h-5" />
                       </div>
-                      <span className="text-xs sm:text-[13px] font-bold text-black">
-                        {doc.name}
-                      </span>
                     </div>
-
-                    <div className="flex items-center gap-2.5">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100">
-                        <Check className="w-3 h-3 stroke-[3]" />
-                        {doc.status}
-                      </span>
-
-                      <button
-                        onClick={() => doc.url && setPreviewPhoto({ img: doc.url, label: doc.name })}
-                        disabled={!doc.url}
-                        className={`p-1 rounded-full transition-colors ${doc.url
-                          ? 'hover:bg-slate-200/60 text-slate-600 hover:text-black cursor-pointer'
-                          : 'text-slate-300 cursor-not-allowed'
-                          }`}
-                        title={doc.url ? 'View Document' : 'No document available'}
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
+
+            {/* 3. Vehicle Documents */}
+            {vehicleDocList.length > 0 && (
+              <div className="bg-white rounded-2xl p-4 sm:p-4.5 border border-slate-200/80 shadow-xs space-y-2">
+                <div className="flex items-center gap-2.5 pb-1 border-b border-slate-100">
+                  <div className="w-8 h-8 flex items-center justify-center shrink-0">
+                    <img src={vehicleDocumentIcon} alt="Vehicle Documents" className="w-full h-full object-contain" />
+                  </div>
+                  <h3 className="text-base font-black text-black">Vehicle Documents</h3>
+                </div>
+
+                <div className="space-y-1.5 pt-0.5">
+                  {vehicleDocList.map((doc, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between py-2 px-3 rounded-xl border border-slate-200/80 hover:border-slate-300 bg-slate-50/60 transition-all"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className="p-1.5 bg-indigo-50 border border-indigo-100 rounded-lg text-indigo-600">
+                          <FileText className="w-3.5 h-3.5" />
+                        </div>
+                        <span className="text-xs sm:text-[13px] font-bold text-black">
+                          {doc.name}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2.5">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100">
+                          <Check className="w-3 h-3 stroke-[3]" />
+                          {doc.status}
+                        </span>
+
+                        <button
+                          onClick={() => setPreviewPhoto({ img: doc.url, label: doc.name })}
+                          className="p-1 rounded-full transition-colors hover:bg-slate-200/60 text-slate-600 hover:text-black cursor-pointer"
+                          title="View Document"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

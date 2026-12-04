@@ -383,7 +383,7 @@ export default function SupportComplaints() {
 
       {/* 2. FILTER BAR (Drivers/Notifications Style) */}
       <div className="bg-white border border-gray-100 rounded-2xl p-4 sm:p-5 shadow-xs">
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-3">
+        <div className="flex flex-col xl:flex-row items-stretch xl:items-end justify-between gap-3">
           {/* Search Input */}
           <div className="flex-1 relative">
             <label className="block text-xs font-bold text-slate-700 mb-1">

@@ -297,10 +297,10 @@ export default function PrivacyPolicyTab() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
-      {/* ----------------- LEFT: Policies Table (col-span-8) ----------------- */}
-      <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 sm:p-5 space-y-4">
+      {/* ----------------- LEFT: Policies Table (col-span-7 / xl:col-span-8) ----------------- */}
+      <div className="lg:col-span-7 xl:col-span-8 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 sm:p-5 space-y-4">
         {/* Table Top Header */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2 border-b border-slate-100">
+        <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 pb-2 border-b border-slate-100">
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-lg sm:text-2xl font-bold text-black leading-tight">
@@ -315,7 +315,7 @@ export default function PrivacyPolicyTab() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+          <div className="flex items-center gap-2.5 w-full xl:w-auto shrink-0">
             {/* Custom Role Filter Dropdown (Styled like FAQs / Drivers Table) */}
             <div ref={roleDropdownRef} className="relative">
               <button
@@ -586,7 +586,7 @@ export default function PrivacyPolicyTab() {
       {/* ----------------- RIGHT: Add / Edit Policy Form Card (col-span-4) ----------------- */}
       <div
         id="policy-form-card"
-        className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 sm:p-4 space-y-3 self-start"
+        className="lg:col-span-5 xl:col-span-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 sm:p-4 space-y-3 self-start"
       >
         {/* Card Header */}
         <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
@@ -745,7 +745,7 @@ export default function PrivacyPolicyTab() {
               disabled={
                 createPolicyMutation.isPending || updatePolicyMutation.isPending
               }
-              className="flex-1 py-2 px-3 bg-[#fed011] hover:bg-amber-400 disabled:opacity-60 disabled:cursor-not-allowed text-black text-xs sm:text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+              className="flex-1 py-2 px-3 bg-[#fed011] hover:bg-amber-400 disabled:opacity-60 disabled:cursor-not-allowed text-black text-xs sm:text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 whitespace-nowrap transition-all shadow-2xs cursor-pointer"
             >
               {createPolicyMutation.isPending ||
               updatePolicyMutation.isPending ? (
